@@ -21,7 +21,14 @@ export namespace Logger {
 			$channel?.appendLine(`[error] ${output}`);
 
 			if(showErrorAlert) {
-				void window.showErrorMessage(`${EXTENSION_NAME}: ${output}`);
+				// the alert only shows the message, the full stack is kept in the output channel
+				const showLog = 'Show log';
+
+				void window.showErrorMessage(`${EXTENSION_NAME}: ${args.map(toAlertMessage).join(' ')}`, showLog).then((selection) => {
+					if(selection === showLog) {
+						show();
+					}
+				});
 			}
 		}
 	}
@@ -49,5 +56,14 @@ function toString(value: unknown): string {
 	}
 	else {
 		return inspect(value, { breakLength: Infinity, compact: true, depth: null });
+	}
+}
+
+function toAlertMessage(value: unknown): string {
+	if(value instanceof Error) {
+		return value.message;
+	}
+	else {
+		return toString(value);
 	}
 }

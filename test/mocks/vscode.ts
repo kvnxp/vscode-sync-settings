@@ -207,10 +207,10 @@ const $vscode = {
 	},
 	window: {
 		createOutputChannel: (): Partial<OutputChannel> => $outputChannel,
-		showErrorMessage: (): undefined => undefined,
-		showInformationMessage: (): undefined => undefined,
+		showErrorMessage: async (): Promise<undefined> => undefined,
+		showInformationMessage: async (): Promise<undefined> => undefined,
 		showQuickPick: async (): Promise<void> => {},
-		showWarningMessage: (): undefined => undefined,
+		showWarningMessage: async (): Promise<undefined> => undefined,
 		withProgress: async (): Promise<void> => {},
 	},
 	workspace: {
