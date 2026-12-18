@@ -522,6 +522,24 @@
 					]
 				}
 			}
+		},
+		"views": {
+			"syncSettings": [
+				{
+					"type": "webview",
+					"id": "syncSettings.settingsPage",
+					"name": "Settings"
+				}
+			]
+		},
+		"viewsContainers": {
+			"activitybar": [
+				{
+					"id": "syncSettings",
+					"title": "Sync Settings",
+					"icon": "icon.png"
+				}
+			]
 		}
 	},
 	"extensionKind": [

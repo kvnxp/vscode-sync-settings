@@ -1,6 +1,6 @@
 import vscode from 'vscode';
 
-type Crons = {
+export type Crons = {
 	download?: string;
 	review?: string;
 	upload?: string;

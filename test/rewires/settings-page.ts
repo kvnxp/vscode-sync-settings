@@ -31,16 +31,20 @@ rewiremock.enable();
 
 // the settings module must be required before the command module so both share the same instance under rewiremock
 import { Settings } from '../../src/settings.js';
-import { getSettingsPageData, setSettingsPageData } from '../../src/commands/open-settings-page.js';
+import { getSettingsPageData, handleSettingsPageMessage, setSettingsPageData, type SettingsPageMessage } from '../../src/commands/open-settings-page.js';
 import { RepositoryFactory } from '../../src/repository-factory.js';
 import { RepositoryType } from '../../src/repository-type.js';
+import { settingsPageViewProvider } from '../../src/settings-page-view.js';
 
 rewiremock.disable();
 
 export {
 	getSettingsPageData,
+	handleSettingsPageMessage,
 	RepositoryFactory,
 	RepositoryType,
 	setSettingsPageData,
 	Settings,
+	type SettingsPageMessage,
+	settingsPageViewProvider,
 };

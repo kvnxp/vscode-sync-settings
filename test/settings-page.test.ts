@@ -5,7 +5,7 @@ import yaml from 'yaml';
 
 import { context } from './mocks/context.js';
 import * as vscode from './mocks/vscode.js';
-import { getSettingsPageData, RepositoryFactory, RepositoryType, setSettingsPageData, Settings } from './rewires/settings-page.js';
+import { getSettingsPageData, handleSettingsPageMessage, RepositoryFactory, RepositoryType, setSettingsPageData, Settings, type SettingsPageMessage, settingsPageViewProvider } from './rewires/settings-page.js';
 import { fixtures } from './utils/fixtures.js';
 import { unsafeCast } from '../src/utils/unsafe-cast.js';
 
@@ -193,6 +193,16 @@ describe('settings page', () => {
 			})).to.be.rejectedWith('An `rsync` repository requires a `url` property');
 		}); // }}}
 
+		it('rsync repository rejects http(s) urls', async () => { // {{{
+			await expect(setSettingsPageData({
+				repository: {
+					type: RepositoryType.RSYNC,
+					url: 'https://example.com/settings',
+				},
+				resources: [],
+			})).to.be.rejectedWith('An `rsync` repository cannot use an `http(s)://` URL');
+		}); // }}}
+
 		it('webdav repository requires an url', async () => { // {{{
 			await expect(setSettingsPageData({
 				repository: {
@@ -221,6 +231,149 @@ describe('settings page', () => {
 				'snippets',
 				'uiState',
 			]);
+		}); // }}}
+	}); // }}}
+
+	describe('repository type detection', () => { // {{{
+		it('rsync repository with a git ssh url is switched to git', async () => { // {{{
+			await setSettingsPageData({
+				repository: {
+					type: RepositoryType.RSYNC,
+					url: 'git@github.com:user/repo.git',
+				},
+				resources: [],
+			});
+
+			expect(readSettingsFile().repository).to.have.property('type', 'git');
+		}); // }}}
+
+		it('rsync repository with a git https url is switched to git', async () => { // {{{
+			await setSettingsPageData({
+				repository: {
+					type: RepositoryType.RSYNC,
+					url: 'https://github.com/user/repo.git',
+				},
+				resources: [],
+			});
+
+			expect(readSettingsFile().repository).to.have.property('type', 'git');
+		}); // }}}
+
+		it('rsync repository with a non-git url stays rsync', async () => { // {{{
+			await setSettingsPageData({
+				repository: {
+					type: RepositoryType.RSYNC,
+					url: 'user@host:~/settings',
+				},
+				resources: [],
+			});
+
+			expect(readSettingsFile().repository).to.have.property('type', 'rsync');
+		}); // }}}
+	}); // }}}
+
+	describe('settings page view', () => { // {{{
+		it('resolves the view and saves on message', async () => { // {{{
+			const sentMessages: unknown[] = [];
+			let onMessage: ((message: SettingsPageMessage) => Promise<void>) | undefined;
+
+			const webview = {
+				cspSource: 'vscode-webview://',
+				html: '',
+				onDidReceiveMessage: (callback: (message: SettingsPageMessage) => Promise<void>): void => {
+					onMessage = callback;
+				},
+				postMessage: async (message: unknown): Promise<boolean> => {
+					sentMessages.push(message);
+
+					return true;
+				},
+			};
+
+			const resolve = unsafeCast<(view: unknown) => void>(settingsPageViewProvider.resolveWebviewView);
+
+			resolve({ webview });
+
+			expect(webview.html).to.include('<!DOCTYPE html>');
+
+			await onMessage?.({ command: 'ready' });
+
+			expect(sentMessages).to.eql([{ command: 'state', data: getSettingsPageData() }]);
+
+			await onMessage?.({
+				command: 'save',
+				data: {
+					repository: {
+						path: '/other',
+						type: RepositoryType.FILE,
+					},
+					resources: ['settings'],
+				},
+			});
+
+			expect(readSettingsFile()).to.eql({
+				hostname: '',
+				profile: 'main',
+				repository: {
+					path: '/other',
+					type: 'file',
+				},
+			});
+			expect(sentMessages).to.eql([
+				{ command: 'state', data: { crons: {}, repository: { path: '/repository', type: RepositoryType.FILE }, resources: ['extensions', 'keybindings', 'settings', 'snippets', 'uiState'] } },
+				{ command: 'saved' },
+			]);
+		}); // }}}
+	}); // }}}
+
+	describe('crons', () => { // {{{
+		it('get crons from configuration', () => { // {{{
+			vscode.setSettings({
+				'syncSettings.crons': {
+					upload: '0 * * * *',
+				},
+			});
+
+			expect(getSettingsPageData().crons).to.eql({ upload: '0 * * * *' });
+		}); // }}}
+
+		it('set crons', async () => { // {{{
+			await setSettingsPageData({
+				crons: {
+					download: '0 8 * * *',
+					upload: '0 */6 * * *',
+				},
+				repository: {
+					path: '/other',
+					type: RepositoryType.FILE,
+				},
+				resources: ['settings'],
+			});
+
+			expect(getSettingsPageData().crons).to.eql({
+				download: '0 8 * * *',
+				upload: '0 */6 * * *',
+			});
+		}); // }}}
+
+		it('invalid cron expression', async () => { // {{{
+			await expect(setSettingsPageData({
+				crons: {
+					upload: 'every day',
+				},
+				repository: {
+					type: RepositoryType.DUMMY,
+				},
+				resources: [],
+			})).to.be.rejectedWith('The `upload` schedule must be a valid cron expression with 5 or 6 fields');
+		}); // }}}
+	}); // }}}
+
+	describe('actions', () => { // {{{
+		it('run upload', async () => { // {{{
+			await handleSettingsPageMessage(undefined, { action: 'upload' });
+
+			expect(vscode.executedCommands).to.include('syncSettings.upload');
 		}); // }}}
 	}); // }}}
 });

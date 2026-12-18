@@ -54,7 +54,9 @@ Or you can use the interactive page:
 
 > &gt; Sync Settings: Open the settings page
 
-The page allows you to configure the repository (method, path, url, credentials, ...) and to select the synchronized resources.
+The page allows you to configure the repository (method, path, url, credentials, ...), to select the synchronized resources, to run upload/download/review right away, and to schedule them (requires the Cron Tasks extension).
+
+It is also available from the **Sync Settings** icon in the Activity Bar, which opens the same page in the sidebar.
 
 ### Repository Types
 
