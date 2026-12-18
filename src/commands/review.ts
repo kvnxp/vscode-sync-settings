@@ -39,7 +39,7 @@ export async function review(): Promise<void> {
 		await newRepository.upload();
 
 		const config = vscode.workspace.getConfiguration('syncSettings');
-		const resources = config.get<string[]>('resources') ?? [Resource.Extensions, Resource.Keybindings, Resource.Settings, Resource.Snippets, Resource.UIState];
+		const resources = config.get<string[]>('resources') ?? [Resource.Extensions, Resource.Keybindings, Resource.Profiles, Resource.Settings, Resource.Snippets, Resource.UIState];
 		const keybindingsPerPlatform = config.get<boolean>('keybindingsPerPlatform') ?? true;
 
 		const profileSettings = await oldRepository.loadProfileSettings();

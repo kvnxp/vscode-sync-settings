@@ -41,6 +41,7 @@ describe('settings page', () => {
 			expect(data.resources).to.eql([
 				'extensions',
 				'keybindings',
+				'profiles',
 				'settings',
 				'snippets',
 				'uiState',
@@ -227,6 +228,7 @@ describe('settings page', () => {
 			expect(getSettingsPageData().resources).to.eql([
 				'extensions',
 				'keybindings',
+				'profiles',
 				'settings',
 				'snippets',
 				'uiState',
@@ -320,7 +322,7 @@ describe('settings page', () => {
 				},
 			});
 			expect(sentMessages).to.eql([
-				{ command: 'state', data: { crons: {}, repository: { path: '/repository', type: RepositoryType.FILE }, resources: ['extensions', 'keybindings', 'settings', 'snippets', 'uiState'] } },
+				{ command: 'state', data: { crons: {}, repository: { path: '/repository', type: RepositoryType.FILE }, resources: ['extensions', 'keybindings', 'profiles', 'settings', 'snippets', 'uiState'] } },
 				{ command: 'saved' },
 			]);
 		}); // }}}

@@ -461,6 +461,7 @@
 					"default": [
 						"extensions",
 						"keybindings",
+						"profiles",
 						"settings",
 						"snippets",
 						"uiState"

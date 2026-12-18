@@ -18,7 +18,7 @@ export type SettingsPageData = {
 	resources: string[];
 };
 
-const $defaultResources: Resource[] = [Resource.Extensions, Resource.Keybindings, Resource.Settings, Resource.Snippets, Resource.UIState];
+const $defaultResources: Resource[] = [Resource.Extensions, Resource.Keybindings, Resource.Profiles, Resource.Settings, Resource.Snippets, Resource.UIState];
 
 export const SETTINGS_PAGE_VIEW_ID = 'syncSettings.settingsPage';
 
@@ -473,7 +473,7 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 			['uiState', 'UI state'],
 		];
 
-		const DEFAULT_RESOURCES = ['extensions', 'keybindings', 'settings', 'snippets', 'uiState'];
+		const DEFAULT_RESOURCES = ['extensions', 'keybindings', 'profiles', 'settings', 'snippets', 'uiState'];
 
 		const HINTS = {
 			branch: {
