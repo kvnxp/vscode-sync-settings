@@ -160,6 +160,11 @@ const $vscode = {
 			}
 		},
 	},
+	ConfigurationTarget: {
+		Global: 1,
+		Workspace: 2,
+		WorkspaceFolder: 3,
+	},
 	DiagnosticSeverity: {
 		Error: 0,
 		Hint: 3,
@@ -195,6 +200,11 @@ const $vscode = {
 	},
 	Uri,
 	version: '1.0.0',
+	ViewColumn: {
+		One: 1,
+		Two: 2,
+		Three: 3,
+	},
 	window: {
 		createOutputChannel: (): Partial<OutputChannel> => $outputChannel,
 		showErrorMessage: (): undefined => undefined,
@@ -210,6 +220,9 @@ const $vscode = {
 				globalValue: $settings[`${group}.${name}`],
 				key: name,
 			}),
+			update: async (name: string, value: unknown): Promise<void> => {
+				$settings[`${group}.${name}`] = value;
+			},
 		}),
 	},
 };

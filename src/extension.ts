@@ -8,6 +8,7 @@ import { openProfileDirectory } from './commands/open-profile-directory.js';
 import { openProfileSettings } from './commands/open-profile-settings.js';
 import { openRepositoryDirectory } from './commands/open-repository-directory.js';
 import { openSettings } from './commands/open-settings.js';
+import { openSettingsPage } from './commands/open-settings-page.js';
 import { reset } from './commands/reset.js';
 import { restart } from './commands/restart.js';
 import { review } from './commands/review.js';
@@ -76,6 +77,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 		vscode.commands.registerCommand('syncSettings.openProfileSettings', openProfileSettings),
 		vscode.commands.registerCommand('syncSettings.openRepositoryDirectory', openRepositoryDirectory),
 		vscode.commands.registerCommand('syncSettings.openSettings', openSettings),
+		vscode.commands.registerCommand('syncSettings.openSettingsPage', openSettingsPage),
 		vscode.commands.registerCommand('syncSettings.reset', reset),
 		vscode.commands.registerCommand('syncSettings.restart', restart),
 		vscode.commands.registerCommand('syncSettings.review', review),

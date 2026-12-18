@@ -50,6 +50,12 @@ You can open that file with the command:
 
 > &gt; Sync Settings: Open the repository settings
 
+Or you can use the interactive page:
+
+> &gt; Sync Settings: Open the settings page
+
+The page allows you to configure the repository (method, path, url, credentials, ...) and to select the synchronized resources.
+
 ### Repository Types
 
 #### File
@@ -190,6 +196,7 @@ Commands
 --------
 
 - `> Sync Settings: Open the repository settings`: open the settings for configuring the repository
+- `> Sync Settings: Open the settings page`: open a page for configuring the repository and the synchronized resources
 - `> Sync Settings: Upload (user -> repository)`: upload/copy the resources from the user to the repository
 - `> Sync Settings: Download (repository -> user)`: download/copy the resources from the repository to the user
 - `> Sync Settings: View differences between actual and saved settings`: display differences between the actual settings and the saved ones

@@ -143,6 +143,7 @@
 		"onCommand:syncSettings.openProfileSettings",
 		"onCommand:syncSettings.openRepositoryDirectory",
 		"onCommand:syncSettings.openSettings",
+		"onCommand:syncSettings.openSettingsPage",
 		"onCommand:syncSettings.reset",
 		"onCommand:syncSettings.review",
 		"onCommand:syncSettings.switchProfile",
@@ -195,6 +196,11 @@
 			{
 				"command": "syncSettings.openSettings",
 				"title": "Open the repository settings",
+				"category": "Sync Settings"
+			},
+			{
+				"command": "syncSettings.openSettingsPage",
+				"title": "Open the settings page",
 				"category": "Sync Settings"
 			},
 			{
