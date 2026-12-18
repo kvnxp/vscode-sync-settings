@@ -1415,6 +1415,9 @@ export class FileRepository extends Repository {
 
 					data = data.replaceAll(extensionDataPath, '%%EXTENSION_DATA_PATH%%');
 
+					// the destination directory may not exist if the profile contains no files to copy
+					await fse.ensureDir(destination);
+
 					await fse.writeFile(path.join(destination, 'extensions.json'), data, {
 						encoding: 'utf8',
 						mode: 0o600,
@@ -1443,6 +1446,9 @@ export class FileRepository extends Repository {
 					}
 
 					const data = yaml.stringify(properties);
+
+					// the destination directory may not exist if the profile contains no files to copy
+					await fse.ensureDir(destination);
 
 					await fse.writeFile(path.join(destination, 'ui-state.yml'), data, {
 						encoding: 'utf8',
