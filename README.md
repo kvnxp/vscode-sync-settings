@@ -50,6 +50,14 @@ You can open that file with the command:
 
 > &gt; Sync Settings: Open the repository settings
 
+Or you can use the interactive page:
+
+> &gt; Sync Settings: Open the settings page
+
+The page allows you to configure the repository (method, path, url, credentials, ...), to select the synchronized resources, to run upload/download/review right away, and to schedule them (requires the Cron Tasks extension).
+
+It is also available from the **Sync Settings** icon in the Activity Bar, which opens the same page in the sidebar.
+
 ### Repository Types
 
 #### File
@@ -130,7 +138,7 @@ repository:
 
 You can configure what and how to synchronize with properties in your regular settings (`settings.json`).
 
-- `"syncSettings.resources": ["extensions", "keybindings", "settings", "snippets", "tasks", "uiState"]`
+- `"syncSettings.resources": ["extensions", "keybindings", "profiles", "settings", "snippets", "tasks", "uiState"]`
 - `"syncSettings.ignoredExtensions": ["<extension's id>"]`
 - `"syncSettings.ignoredSettings": ["editor.fontFamily"]`
 - `"syncSettings.keybindingsPerPlatform": true`
@@ -190,6 +198,7 @@ Commands
 --------
 
 - `> Sync Settings: Open the repository settings`: open the settings for configuring the repository
+- `> Sync Settings: Open the settings page`: open a page for configuring the repository and the synchronized resources
 - `> Sync Settings: Upload (user -> repository)`: upload/copy the resources from the user to the repository
 - `> Sync Settings: Download (repository -> user)`: download/copy the resources from the repository to the user
 - `> Sync Settings: View differences between actual and saved settings`: display differences between the actual settings and the saved ones

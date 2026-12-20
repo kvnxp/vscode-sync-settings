@@ -1,0 +1,381 @@
+import chai, { expect } from 'chai';
+import chaiAsPromised from 'chai-as-promised';
+import { vol } from 'memfs';
+import yaml from 'yaml';
+
+import { context } from './mocks/context.js';
+import * as vscode from './mocks/vscode.js';
+import { getSettingsPageData, handleSettingsPageMessage, RepositoryFactory, RepositoryType, setSettingsPageData, Settings, type SettingsPageMessage, settingsPageViewProvider } from './rewires/settings-page.js';
+import { fixtures } from './utils/fixtures.js';
+import { unsafeCast } from '../src/utils/unsafe-cast.js';
+
+chai.use(chaiAsPromised);
+
+function readSettingsFile(): Record<string, unknown> {
+	return unsafeCast<Record<string, unknown>>(yaml.parse(String(vol.readFileSync('/globalStorage/extension/settings.yml', 'utf8'))));
+}
+
+describe('settings page', () => {
+	const settingsFxt = fixtures('settings');
+
+	beforeEach(async () => { // {{{
+		vol.reset();
+		vscode.reset();
+
+		vol.fromJSON({
+			'/globalStorage/extension/settings.yml': settingsFxt.yml.default,
+		});
+
+		await RepositoryFactory.reset();
+		await Settings.load(context);
+	}); // }}}
+
+	describe('get', () => { // {{{
+		it('default resources', () => { // {{{
+			const data = getSettingsPageData();
+
+			expect(data.repository).to.eql({
+				path: '/repository',
+				type: 'file',
+			});
+			expect(data.resources).to.eql([
+				'extensions',
+				'keybindings',
+				'profiles',
+				'settings',
+				'snippets',
+				'uiState',
+			]);
+		}); // }}}
+
+		it('configured resources', () => { // {{{
+			vscode.setSettings({
+				'syncSettings.resources': ['settings', 'tasks'],
+			});
+
+			const data = getSettingsPageData();
+
+			expect(data.resources).to.eql(['settings', 'tasks']);
+		}); // }}}
+	}); // }}}
+
+	describe('set', () => { // {{{
+		it('file repository', async () => { // {{{
+			await setSettingsPageData({
+				repository: {
+					path: '/other',
+					type: RepositoryType.FILE,
+				},
+				resources: ['settings', 'tasks'],
+			});
+
+			expect(readSettingsFile()).to.eql({
+				hostname: '',
+				profile: 'main',
+				repository: {
+					path: '/other',
+					type: 'file',
+				},
+			});
+
+			expect(getSettingsPageData().resources).to.eql(['settings', 'tasks']);
+
+			const repository = await RepositoryFactory.get();
+
+			expect(repository.type).to.eql('file');
+			expect(repository.getRepositoryPath()).to.eql('/other');
+		}); // }}}
+
+		it('dummy repository', async () => { // {{{
+			await setSettingsPageData({
+				repository: {
+					type: RepositoryType.DUMMY,
+				},
+				resources: ['settings'],
+			});
+
+			const repository = await RepositoryFactory.get();
+
+			expect(repository.type).to.eql('dummy');
+		}); // }}}
+
+		it('webdav repository', async () => { // {{{
+			await setSettingsPageData({
+				repository: {
+					type: RepositoryType.WEBDAV,
+					url: 'http://localhost:9988/webdav/server',
+					username: 'webdav-user',
+					password: 'pa$$w0rd!',
+				},
+				resources: ['settings'],
+			});
+
+			expect(readSettingsFile().repository).to.eql({
+				type: 'webdav',
+				url: 'http://localhost:9988/webdav/server',
+				username: 'webdav-user',
+				password: 'pa$$w0rd!',
+			});
+		}); // }}}
+
+		it('webdav repository keeps advanced options', async () => { // {{{
+			vol.fromJSON({
+				'/globalStorage/extension/settings.yml': [
+					'profile: main',
+					'repository:',
+					'  type: webdav',
+					'  url: http://localhost:9988/webdav/server',
+					'  username: webdav-user',
+					'  password: pa$$w0rd!',
+					'  authType: password',
+					'',
+				].join('\n'),
+			});
+
+			await Settings.load(context);
+
+			await setSettingsPageData({
+				repository: {
+					type: RepositoryType.WEBDAV,
+					url: 'http://localhost:9988/webdav/server',
+					username: 'webdav-user',
+					password: 'pa$$w0rd!',
+				},
+				resources: ['settings'],
+			});
+
+			expect(readSettingsFile().repository).to.eql({
+				type: 'webdav',
+				url: 'http://localhost:9988/webdav/server',
+				username: 'webdav-user',
+				password: 'pa$$w0rd!',
+				authType: 'password',
+			});
+		}); // }}}
+
+		it('unknown resources are filtered out', async () => { // {{{
+			await setSettingsPageData({
+				repository: {
+					path: '/other',
+					type: RepositoryType.FILE,
+				},
+				resources: ['settings', 'unknown'],
+			});
+
+			expect(getSettingsPageData().resources).to.eql(['settings']);
+		}); // }}}
+	}); // }}}
+
+	describe('validation', () => { // {{{
+		it('file repository requires a path', async () => { // {{{
+			await expect(setSettingsPageData({
+				repository: {
+					type: RepositoryType.FILE,
+				},
+				resources: [],
+			})).to.be.rejectedWith('A `file` repository requires a `path` property');
+		}); // }}}
+
+		it('git repository requires a path or an url', async () => { // {{{
+			await expect(setSettingsPageData({
+				repository: {
+					type: RepositoryType.GIT,
+				},
+				resources: [],
+			})).to.be.rejectedWith('A `git` repository requires a `path` or `url` property');
+		}); // }}}
+
+		it('rsync repository requires an url', async () => { // {{{
+			await expect(setSettingsPageData({
+				repository: {
+					type: RepositoryType.RSYNC,
+				},
+				resources: [],
+			})).to.be.rejectedWith('An `rsync` repository requires a `url` property');
+		}); // }}}
+
+		it('rsync repository rejects http(s) urls', async () => { // {{{
+			await expect(setSettingsPageData({
+				repository: {
+					type: RepositoryType.RSYNC,
+					url: 'https://example.com/settings',
+				},
+				resources: [],
+			})).to.be.rejectedWith('An `rsync` repository cannot use an `http(s)://` URL');
+		}); // }}}
+
+		it('webdav repository requires an url', async () => { // {{{
+			await expect(setSettingsPageData({
+				repository: {
+					type: RepositoryType.WEBDAV,
+				},
+				resources: [],
+			})).to.be.rejectedWith('A `webdav` repository requires a `url` property');
+		}); // }}}
+
+		it('settings are not modified on error', async () => { // {{{
+			await expect(setSettingsPageData({
+				repository: {
+					type: RepositoryType.GIT,
+				},
+				resources: ['tasks'],
+			})).to.be.rejected;
+
+			expect(readSettingsFile().repository).to.eql({
+				path: '/repository',
+				type: 'file',
+			});
+			expect(getSettingsPageData().resources).to.eql([
+				'extensions',
+				'keybindings',
+				'profiles',
+				'settings',
+				'snippets',
+				'uiState',
+			]);
+		}); // }}}
+	}); // }}}
+
+	describe('repository type detection', () => { // {{{
+		it('rsync repository with a git ssh url is switched to git', async () => { // {{{
+			await setSettingsPageData({
+				repository: {
+					type: RepositoryType.RSYNC,
+					url: 'git@github.com:user/repo.git',
+				},
+				resources: [],
+			});
+
+			expect(readSettingsFile().repository).to.have.property('type', 'git');
+		}); // }}}
+
+		it('rsync repository with a git https url is switched to git', async () => { // {{{
+			await setSettingsPageData({
+				repository: {
+					type: RepositoryType.RSYNC,
+					url: 'https://github.com/user/repo.git',
+				},
+				resources: [],
+			});
+
+			expect(readSettingsFile().repository).to.have.property('type', 'git');
+		}); // }}}
+
+		it('rsync repository with a non-git url stays rsync', async () => { // {{{
+			await setSettingsPageData({
+				repository: {
+					type: RepositoryType.RSYNC,
+					url: 'user@host:~/settings',
+				},
+				resources: [],
+			});
+
+			expect(readSettingsFile().repository).to.have.property('type', 'rsync');
+		}); // }}}
+	}); // }}}
+
+	describe('settings page view', () => { // {{{
+		it('resolves the view and saves on message', async () => { // {{{
+			const sentMessages: unknown[] = [];
+			let onMessage: ((message: SettingsPageMessage) => Promise<void>) | undefined;
+
+			const webview = {
+				cspSource: 'vscode-webview://',
+				html: '',
+				onDidReceiveMessage: (callback: (message: SettingsPageMessage) => Promise<void>): void => {
+					onMessage = callback;
+				},
+				postMessage: async (message: unknown): Promise<boolean> => {
+					sentMessages.push(message);
+
+					return true;
+				},
+			};
+
+			const resolve = unsafeCast<(view: unknown) => void>(settingsPageViewProvider.resolveWebviewView);
+
+			resolve({ webview });
+
+			expect(webview.html).to.include('<!DOCTYPE html>');
+
+			await onMessage?.({ command: 'ready' });
+
+			expect(sentMessages).to.eql([{ command: 'state', data: getSettingsPageData() }]);
+
+			await onMessage?.({
+				command: 'save',
+				data: {
+					repository: {
+						path: '/other',
+						type: RepositoryType.FILE,
+					},
+					resources: ['settings'],
+				},
+			});
+
+			expect(readSettingsFile()).to.eql({
+				hostname: '',
+				profile: 'main',
+				repository: {
+					path: '/other',
+					type: 'file',
+				},
+			});
+			expect(sentMessages).to.eql([
+				{ command: 'state', data: { crons: {}, repository: { path: '/repository', type: RepositoryType.FILE }, resources: ['extensions', 'keybindings', 'profiles', 'settings', 'snippets', 'uiState'] } },
+				{ command: 'saved' },
+			]);
+		}); // }}}
+	}); // }}}
+
+	describe('crons', () => { // {{{
+		it('get crons from configuration', () => { // {{{
+			vscode.setSettings({
+				'syncSettings.crons': {
+					upload: '0 * * * *',
+				},
+			});
+
+			expect(getSettingsPageData().crons).to.eql({ upload: '0 * * * *' });
+		}); // }}}
+
+		it('set crons', async () => { // {{{
+			await setSettingsPageData({
+				crons: {
+					download: '0 8 * * *',
+					upload: '0 */6 * * *',
+				},
+				repository: {
+					path: '/other',
+					type: RepositoryType.FILE,
+				},
+				resources: ['settings'],
+			});
+
+			expect(getSettingsPageData().crons).to.eql({
+				download: '0 8 * * *',
+				upload: '0 */6 * * *',
+			});
+		}); // }}}
+
+		it('invalid cron expression', async () => { // {{{
+			await expect(setSettingsPageData({
+				crons: {
+					upload: 'every day',
+				},
+				repository: {
+					type: RepositoryType.DUMMY,
+				},
+				resources: [],
+			})).to.be.rejectedWith('The `upload` schedule must be a valid cron expression with 5 or 6 fields');
+		}); // }}}
+	}); // }}}
+
+	describe('actions', () => { // {{{
+		it('run upload', async () => { // {{{
+			await handleSettingsPageMessage(undefined, { action: 'upload' });
+
+			expect(vscode.executedCommands).to.include('syncSettings.upload');
+		}); // }}}
+	}); // }}}
+});

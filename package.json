@@ -34,7 +34,7 @@
 		"lint:all": "npm run lint:package && npm run lint && npm run ci:lint",
 		"lint:fix": "eslint --fix",
 		"lint:package": "fixpack || true",
-		"package": "rimraf *.vsix && vsce package",
+		"package": "npm run build && rimraf *.vsix && vsce package",
 		"prepare": "husky; npm run lint:package",
 		"release": "release-it",
 		"test": "tsc -p test && mocha",
@@ -143,6 +143,7 @@
 		"onCommand:syncSettings.openProfileSettings",
 		"onCommand:syncSettings.openRepositoryDirectory",
 		"onCommand:syncSettings.openSettings",
+		"onCommand:syncSettings.openSettingsPage",
 		"onCommand:syncSettings.reset",
 		"onCommand:syncSettings.review",
 		"onCommand:syncSettings.switchProfile",
@@ -195,6 +196,11 @@
 			{
 				"command": "syncSettings.openSettings",
 				"title": "Open the repository settings",
+				"category": "Sync Settings"
+			},
+			{
+				"command": "syncSettings.openSettingsPage",
+				"title": "Open the settings page",
 				"category": "Sync Settings"
 			},
 			{
@@ -455,6 +461,7 @@
 					"default": [
 						"extensions",
 						"keybindings",
+						"profiles",
 						"settings",
 						"snippets",
 						"uiState"
@@ -516,6 +523,24 @@
 					]
 				}
 			}
+		},
+		"views": {
+			"syncSettings": [
+				{
+					"type": "webview",
+					"id": "syncSettings.settingsPage",
+					"name": "Settings"
+				}
+			]
+		},
+		"viewsContainers": {
+			"activitybar": [
+				{
+					"id": "syncSettings",
+					"title": "Sync Settings",
+					"icon": "icon-activitybar.png"
+				}
+			]
 		}
 	},
 	"extensionKind": [

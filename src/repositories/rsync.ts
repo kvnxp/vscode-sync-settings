@@ -8,6 +8,16 @@ import { RepositoryType } from '../repository-type.js';
 import { Logger } from '../utils/logger.js';
 import { TemporaryRepository } from '../utils/temporary-repository.js';
 
+function getRsyncError(error: Error, stderr: string): Error { // {{{
+	const details = stderr.trim();
+
+	if(details.length > 0) {
+		return new Error(`${error.message}\n${details}`);
+	}
+
+	return error;
+} // }}}
+
 export class RsyncRepository extends FileRepository {
 	protected _remoteUrl: string;
 	protected _shell: string;
@@ -49,9 +59,11 @@ export class RsyncRepository extends FileRepository {
 			.destination(this._rootPath);
 
 		return new Promise((resolve) => {
-			rsync.execute((error) => {
+			let stderr = '';
+
+			const cmdProc = rsync.execute((error) => {
 				if(error) {
-					Logger.error(error);
+					Logger.error(getRsyncError(error, stderr));
 
 					resolve(false);
 				}
@@ -60,6 +72,12 @@ export class RsyncRepository extends FileRepository {
 
 					resolve(true);
 				}
+			});
+
+			// the rsync lib has a bug in its output() handler: the stderr handler is
+			// registered as the stdout one, so stderr is captured on the child process directly
+			cmdProc.stderr?.on('data', (data: Buffer) => {
+				stderr += data.toString();
 			});
 		});
 	} // }}}
@@ -86,9 +104,11 @@ export class RsyncRepository extends FileRepository {
 			.destination(this._remoteUrl);
 
 		return new Promise((resolve) => {
-			rsync.execute((error) => {
+			let stderr = '';
+
+			const cmdProc = rsync.execute((error) => {
 				if(error) {
-					Logger.error(error);
+					Logger.error(getRsyncError(error, stderr));
 
 					resolve(false);
 				}
@@ -97,6 +117,12 @@ export class RsyncRepository extends FileRepository {
 
 					resolve(true);
 				}
+			});
+
+			// the rsync lib has a bug in its output() handler: the stderr handler is
+			// registered as the stdout one, so stderr is captured on the child process directly
+			cmdProc.stderr?.on('data', (data: Buffer) => {
+				stderr += data.toString();
 			});
 		});
 	} // }}}

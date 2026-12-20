@@ -31,10 +31,12 @@ export type Hooks = {
 export type RepositorySettings = {
 	branch?: string;
 	messages?: Record<string, string>;
+	password?: string;
 	path?: string;
 	shell?: string;
 	type: RepositoryType;
 	url?: string;
+	username?: string;
 };
 
 type SettingsData = {
@@ -216,6 +218,12 @@ export class Settings {
 
 	public async setProfile(profile: string): Promise<void> { // {{{
 		this._profile = profile;
+
+		return this.save();
+	} // }}}
+
+	public async setRepository(repository: RepositorySettings): Promise<void> { // {{{
+		this._repository = repository;
 
 		return this.save();
 	} // }}}

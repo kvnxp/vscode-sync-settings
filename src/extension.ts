@@ -8,6 +8,7 @@ import { openProfileDirectory } from './commands/open-profile-directory.js';
 import { openProfileSettings } from './commands/open-profile-settings.js';
 import { openRepositoryDirectory } from './commands/open-repository-directory.js';
 import { openSettings } from './commands/open-settings.js';
+import { openSettingsPage, SETTINGS_PAGE_VIEW_ID } from './commands/open-settings-page.js';
 import { reset } from './commands/reset.js';
 import { restart } from './commands/restart.js';
 import { review } from './commands/review.js';
@@ -17,6 +18,7 @@ import { viewDifferences } from './commands/view-differences.js';
 import { setupCrons } from './crons.js';
 import { RepositoryFactory } from './repository-factory.js';
 import { Settings } from './settings.js';
+import { settingsPageViewProvider } from './settings-page-view.js';
 import { ThrottledDelayer } from './utils/async/throttled-delayer.js';
 import { EXTENSION_NAME } from './utils/constants.js';
 import { detectEditor } from './utils/editor.js';
@@ -76,6 +78,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 		vscode.commands.registerCommand('syncSettings.openProfileSettings', openProfileSettings),
 		vscode.commands.registerCommand('syncSettings.openRepositoryDirectory', openRepositoryDirectory),
 		vscode.commands.registerCommand('syncSettings.openSettings', openSettings),
+		vscode.commands.registerCommand('syncSettings.openSettingsPage', openSettingsPage),
 		vscode.commands.registerCommand('syncSettings.reset', reset),
 		vscode.commands.registerCommand('syncSettings.restart', restart),
 		vscode.commands.registerCommand('syncSettings.review', review),
@@ -83,6 +86,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 		vscode.commands.registerCommand('syncSettings.upload', upload),
 		vscode.commands.registerCommand('syncSettings.viewDifferences', viewDifferences),
 	);
+
+	if(typeof vscode.window.registerWebviewViewProvider === 'function') {
+		try {
+			disposables.push(vscode.window.registerWebviewViewProvider(SETTINGS_PAGE_VIEW_ID, settingsPageViewProvider));
+		}
+		catch(error: unknown) {
+			// the settings page view is not available in every editor (e.g. Theia)
+			Logger.error(error);
+		}
+	}
 
 	const settings = Settings.get();
 	const fileChangesDelayer = new ThrottledDelayer<void>(200);

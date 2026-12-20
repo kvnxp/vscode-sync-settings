@@ -305,7 +305,7 @@ export class FileRepository extends Repository {
 		const syncSettings = await this.loadProfileSyncSettings();
 		const userDataPath = getUserDataPath(this._settings);
 		const ancestorProfile = await this.getAncestorProfile(this.profile);
-		const resources = syncSettings.resources ?? [Resource.Extensions, Resource.Keybindings, Resource.Settings, Resource.Snippets, Resource.UIState];
+		const resources = syncSettings.resources ?? [Resource.Extensions, Resource.Keybindings, Resource.Profiles, Resource.Settings, Resource.Snippets, Resource.UIState];
 
 		if(this._settings.remote) {
 			if(resources.includes(Resource.Extensions)) {
@@ -398,7 +398,7 @@ export class FileRepository extends Repository {
 		this.checkInitialized();
 
 		const syncSettings = vscode.workspace.getConfiguration('syncSettings');
-		const resources = syncSettings.get<string[]>('resources') ?? [Resource.Extensions, Resource.Keybindings, Resource.Settings, Resource.Snippets, Resource.UIState];
+		const resources = syncSettings.get<string[]>('resources') ?? [Resource.Extensions, Resource.Keybindings, Resource.Profiles, Resource.Settings, Resource.Snippets, Resource.UIState];
 
 		Logger.info('serialize to:', this._rootPath);
 		Logger.info('resources:', resources.join(', '));
@@ -842,7 +842,9 @@ export class FileRepository extends Repository {
 			return;
 		}
 
-		const storage = unsafeCast<Record<string, unknown>>(JSON.parse(await fse.readFile(storagePath, 'utf8')));
+		const storage = await exists(storagePath)
+			? unsafeCast<Record<string, unknown>>(JSON.parse(await fse.readFile(storagePath, 'utf8')))
+			: {};
 		const config = unsafeCast<Record<string, unknown>>(yaml.parse(await fse.readFile(configPath, 'utf8')));
 
 		storage.userDataProfiles = config.profiles;
@@ -1372,7 +1374,9 @@ export class FileRepository extends Repository {
 		Logger.info('serialize profiles');
 
 		const storagePath = getEditorStorageJsonPath(userDataPath);
-		const storage = unsafeCast<Record<string, unknown>>(JSON.parse(await fse.readFile(storagePath, 'utf8')));
+		const storage = await exists(storagePath)
+			? unsafeCast<Record<string, unknown>>(JSON.parse(await fse.readFile(storagePath, 'utf8')))
+			: {};
 		const configPath = this.getProfileDataProfilesConfigPath(this.profile);
 		const dataPath = this.getProfileDataProfilesDataPath(this.profile);
 		const editorDataPath = getEditorDataProfilesDataPath(userDataPath);
@@ -1415,6 +1419,9 @@ export class FileRepository extends Repository {
 
 					data = data.replaceAll(extensionDataPath, '%%EXTENSION_DATA_PATH%%');
 
+					// the destination directory may not exist if the profile contains no files to copy
+					await fse.ensureDir(destination);
+
 					await fse.writeFile(path.join(destination, 'extensions.json'), data, {
 						encoding: 'utf8',
 						mode: 0o600,
@@ -1443,6 +1450,9 @@ export class FileRepository extends Repository {
 					}
 
 					const data = yaml.stringify(properties);
+
+					// the destination directory may not exist if the profile contains no files to copy
+					await fse.ensureDir(destination);
 
 					await fse.writeFile(path.join(destination, 'ui-state.yml'), data, {
 						encoding: 'utf8',
