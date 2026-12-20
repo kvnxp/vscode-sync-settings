@@ -538,7 +538,7 @@
 				{
 					"id": "syncSettings",
 					"title": "Sync Settings",
-					"icon": "icon.png"
+					"icon": "icon-activitybar.png"
 				}
 			]
 		}
