@@ -21,7 +21,12 @@ export async function hashDirectory(directory: string): Promise<Record<string, s
 		for(const name of names) {
 			const relative = prefix ? `${prefix}/${name}` : name;
 			const fullPath = path.join(current, name);
-			const stat = await fse.stat(fullPath);
+			const stat = await fse.lstat(fullPath);
+
+			// never follow symlinks: a link back to an ancestor would recurse forever and hang the sync
+			if(stat.isSymbolicLink()) {
+				continue;
+			}
 
 			if(stat.isDirectory()) {
 				await walk(fullPath, relative);

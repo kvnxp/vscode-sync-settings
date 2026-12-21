@@ -29,7 +29,7 @@ let $panel: vscode.WebviewPanel | undefined;
 let $viewWebview: vscode.Webview | undefined;
 
 export type SettingsPageMessage = {
-	action?: 'download' | 'review' | 'showSyncHistory' | 'upload';
+	action?: 'download' | 'review' | 'showSyncHistory' | 'sync' | 'upload';
 	branches?: string[];
 	command?: string;
 	data?: SettingsPageData;
@@ -145,7 +145,8 @@ export async function handleSettingsPageMessage(webview: vscode.Webview | undefi
 			await vscode.commands.executeCommand(`syncSettings.${message.action}`);
 		}
 		finally {
-			await webview?.postMessage({ action: message.action, command: 'actionDone' });
+			// fire-and-forget: the command is already done, never let delivery block completion
+			void webview?.postMessage({ action: message.action, command: 'actionDone' })?.then(undefined, () => undefined);
 		}
 	}
 	else if(message.command === 'save' && message.data) {
@@ -1240,8 +1241,18 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 		}
 
 		function setBusy(button, busy) {
+			if(!button) {
+				return;
+			}
+
 			button.classList.toggle('busy', busy);
 			button.disabled = busy;
+		}
+
+		function clearQuickActions() {
+			for(const action of QUICK_ACTIONS) {
+				setBusy(document.getElementById(action), false);
+			}
 		}
 
 		for(const action of CRON_ACTIONS) {
@@ -1362,11 +1373,11 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 			}
 			else if(message.command === 'lastSync') {
 				renderLastSync(message.data);
+				// a sync attempt records history (and posts this) when it finishes, so it also clears any running spinner even if the actionDone message was missed
+				clearQuickActions();
 			}
 			else if(message.command === 'actionDone') {
-				for(const action of QUICK_ACTIONS) {
-					setBusy(document.getElementById(action), false);
-				}
+				clearQuickActions();
 			}
 			else if(message.command === 'saved') {
 				setBusy($save, false);

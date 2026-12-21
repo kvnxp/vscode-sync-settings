@@ -51,7 +51,8 @@ export async function upload(): Promise<void> {
 			await repository.runHook(Hook.PostUpload);
 
 			if(showFinishAlert) {
-				await window.showInformationMessage('Your settings have been uploaded (user -> repository)');
+				// don't await the notification: the command must finish when the sync finishes, not when the toast is dismissed
+				void window.showInformationMessage('Your settings have been uploaded (user -> repository)');
 			}
 		}
 	}

@@ -1,4 +1,3 @@
-import path from 'path';
 import fse from 'fs-extra';
 import { Uri } from 'vscode';
 
@@ -49,14 +48,8 @@ export async function saveBaselineHashes(hashes: BaselineHashes): Promise<void> 
 	}
 } // }}}
 
-export async function saveBaselineForProfile(rootPath: string, profile: string): Promise<void> { // {{{
+export async function saveBaselineFromDirectory(dataPath: string): Promise<void> { // {{{
 	try {
-		if(!profile) {
-			return;
-		}
-
-		const dataPath = path.join(rootPath, 'profiles', profile, 'data');
-
 		if(await exists(dataPath)) {
 			await saveBaselineHashes(await hashDirectory(dataPath));
 		}

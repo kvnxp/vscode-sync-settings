@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { vol } from 'memfs';
+import { fs, vol } from 'memfs';
 
 import { changedPaths, decideSyncAction, hashesEqual } from '../src/utils/sync-decision.js';
 import { hashDirectory } from './rewires/settings-page.js';
@@ -52,5 +52,17 @@ describe('hash directory', () => {
 		expect(hashes['a.json']).to.have.lengthOf(64);
 		expect(await hashDirectory('/data')).to.eql(hashes);
 		expect(await hashDirectory('/missing')).to.eql({});
+	}); // }}}
+
+	it('skips symlinks instead of recursing forever', async () => { // {{{
+		vol.fromJSON({
+			'/data/a.json': 'hello',
+		});
+
+		fs.symlinkSync('/data', '/data/loop');
+
+		const hashes = await hashDirectory('/data');
+
+		expect(Object.keys(hashes)).to.eql(['a.json']);
 	}); // }}}
 });

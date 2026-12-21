@@ -1,10 +1,9 @@
-import path from 'path';
 import vscode, { window } from 'vscode';
 
 import type { Repository } from '../repository.js';
+import { FileRepository } from '../repositories/file.js';
 import { recordSync, type SyncAction } from '../sync-history.js';
-import { saveBaselineForProfile } from '../sync-baseline.js';
-import { Settings } from '../settings.js';
+import { saveBaselineFromDirectory } from '../sync-baseline.js';
 import { Logger } from '../utils/logger.js';
 import { refreshLastSync } from './open-settings-page.js';
 
@@ -30,9 +29,9 @@ export async function runSync(action: SyncAction, repository: Repository, resour
 			});
 			await refreshLastSync();
 
-			if(success) {
+			if(success && repository instanceof FileRepository) {
 				// the repository snapshot now matches the editor on both sides, so it becomes the smart-sync baseline
-				await saveBaselineForProfile(path.join(Settings.get().globalStorageUri.fsPath, 'repository'), repository.profile);
+				await saveBaselineFromDirectory(repository.getProfileDataPath());
 			}
 
 			return success;

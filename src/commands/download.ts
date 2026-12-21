@@ -51,7 +51,8 @@ export async function download(): Promise<void> {
 			await repository.runHook(Hook.PostDownload);
 
 			if(showFinishAlert) {
-				await window.showInformationMessage('Your settings have been downloaded (repository -> user)');
+				// don't await the notification: the command must finish when the sync finishes, not when the toast is dismissed
+				void window.showInformationMessage('Your settings have been downloaded (repository -> user)');
 			}
 		}
 	}

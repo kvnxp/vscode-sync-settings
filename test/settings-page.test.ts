@@ -319,6 +319,7 @@ describe('settings page', () => {
 			expect(webview.html).to.include('<!DOCTYPE html>');
 			expect(webview.html).to.include('@keyframes sync-spin');
 			expect(webview.html).to.include('actionDone');
+			expect(webview.html).to.include('clearQuickActions');
 
 			await onMessage?.({ command: 'ready' });
 
