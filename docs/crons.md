@@ -1,17 +1,24 @@
 Crons
 =====
 
-`syncSettings.crons` allows you to schedule the commands `download`, `review` or `upload`.
+`syncSettings.crons` allows you to schedule the smart `sync` command.
+At the scheduled time it first pulls the remote branch and reviews your local settings.
+Then it decides what to do by comparing both sides against the last successful synchronization:
+
+- only local changes → upload
+- only remote changes → download
+- no changes on either side → nothing
+- changes on both sides → it asks you to choose between downloading (keeping the remote) or uploading (forcing the local settings), or cancelling
 
 ```jsonc
 {
    "syncSettings.crons": {
-      "review": "0 * * * *",      // every hour
-      "download": "0 9 * * *",    // at 9AM, every day
-      "upload": "0 17 * * *",     // at 5PM, every day
+      "sync": "0 * * * *",      // every hour
    },
 }
 ```
+
+The previous per-action schedules (`upload`, `download`, `review`) are migrated automatically to the single `sync` schedule when the settings page is opened.
 
 It uses [the cron expression](https://en.wikipedia.org/wiki/Cron) to represent the time to execute the command.
 

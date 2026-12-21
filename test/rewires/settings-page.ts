@@ -38,6 +38,7 @@ import { getSyncHistoryHtml } from '../../src/commands/show-sync-history.js';
 import { runSync } from '../../src/commands/run-sync.js';
 import { review } from '../../src/commands/review.js';
 import { getGitBranches, parseLsRemote } from '../../src/utils/get-git-branches.js';
+import { hashDirectory } from '../../src/utils/hash-directory.js';
 import { RepositoryFactory } from '../../src/repository-factory.js';
 import { RepositoryType } from '../../src/repository-type.js';
 import { settingsPageViewProvider } from '../../src/settings-page-view.js';
@@ -51,6 +52,7 @@ export {
 	getSyncHistory,
 	getSyncHistoryHtml,
 	getGitBranches,
+	hashDirectory,
 	handleSettingsPageMessage,
 	loadSyncHistory,
 	recordSync,

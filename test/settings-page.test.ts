@@ -351,21 +351,20 @@ describe('settings page', () => {
 	}); // }}}
 
 	describe('crons', () => { // {{{
-		it('get crons from configuration', () => { // {{{
+		it('migrates legacy crons to sync', () => { // {{{
 			vscode.setSettings({
 				'syncSettings.crons': {
 					upload: '0 * * * *',
 				},
 			});
 
-			expect(getSettingsPageData().crons).to.eql({ upload: '0 * * * *' });
+			expect(getSettingsPageData().crons).to.eql({ sync: '0 * * * *' });
 		}); // }}}
 
 		it('set crons', async () => { // {{{
 			await setSettingsPageData({
 				crons: {
-					download: '0 8 * * *',
-					upload: '0 */6 * * *',
+					sync: '0 */6 * * *',
 				},
 				repository: {
 					path: '/other',
@@ -375,21 +374,20 @@ describe('settings page', () => {
 			});
 
 			expect(getSettingsPageData().crons).to.eql({
-				download: '0 8 * * *',
-				upload: '0 */6 * * *',
+				sync: '0 */6 * * *',
 			});
 		}); // }}}
 
 		it('invalid cron expression', async () => { // {{{
 			await expect(setSettingsPageData({
 				crons: {
-					upload: 'every day',
+					sync: 'every day',
 				},
 				repository: {
 					type: RepositoryType.DUMMY,
 				},
 				resources: [],
-			})).to.be.rejectedWith('The `upload` schedule must be a valid cron expression with 5 or 6 fields');
+			})).to.be.rejectedWith('The `sync` schedule must be a valid cron expression with 5 or 6 fields');
 		}); // }}}
 	}); // }}}
 

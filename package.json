@@ -148,6 +148,7 @@
 		"onCommand:syncSettings.review",
 		"onCommand:syncSettings.showSyncHistory",
 		"onCommand:syncSettings.switchProfile",
+		"onCommand:syncSettings.sync",
 		"onCommand:syncSettings.upload",
 		"onCommand:syncSettings.viewDifferences"
 	],
@@ -230,6 +231,11 @@
 				"category": "Sync Settings"
 			},
 			{
+				"command": "syncSettings.sync",
+				"title": "Sync (smart: upload or download as needed)",
+				"category": "Sync Settings"
+			},
+			{
 				"command": "syncSettings.upload",
 				"title": "Upload (user -> repository)",
 				"category": "Sync Settings"
@@ -270,20 +276,10 @@
 					"type": "object",
 					"description": "Automate some commands",
 					"properties": {
-						"download": {
+						"sync": {
 							"type": "string",
-							"description": "Automatically download the settings at the specified time",
+							"description": "Automatically synchronize (smart upload/download) at the specified time",
 							"default": ""
-						},
-						"review": {
-							"type": "string",
-							"description": "Automatically check the settings at the specified time",
-							"default": ""
-						},
-						"upload": {
-							"type": "string",
-							"description": "Automatically upload the settings at the specified time",
-							"default": "0 * * * *"
 						}
 					},
 					"default": {},

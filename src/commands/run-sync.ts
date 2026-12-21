@@ -1,7 +1,10 @@
+import path from 'path';
 import vscode, { window } from 'vscode';
 
 import type { Repository } from '../repository.js';
 import { recordSync, type SyncAction } from '../sync-history.js';
+import { saveBaselineForProfile } from '../sync-baseline.js';
+import { Settings } from '../settings.js';
 import { Logger } from '../utils/logger.js';
 import { refreshLastSync } from './open-settings-page.js';
 
@@ -26,6 +29,11 @@ export async function runSync(action: SyncAction, repository: Repository, resour
 				status: success ? 'success' : 'error',
 			});
 			await refreshLastSync();
+
+			if(success) {
+				// the repository snapshot now matches the editor on both sides, so it becomes the smart-sync baseline
+				await saveBaselineForProfile(path.join(Settings.get().globalStorageUri.fsPath, 'repository'), repository.profile);
+			}
 
 			return success;
 		}

@@ -14,6 +14,7 @@ import { restart } from './commands/restart.js';
 import { review } from './commands/review.js';
 import { showSyncHistory } from './commands/show-sync-history.js';
 import { switchProfile } from './commands/switch-profile.js';
+import { sync } from './commands/sync.js';
 import { upload } from './commands/upload.js';
 import { viewDifferences } from './commands/view-differences.js';
 import { setupCrons } from './crons.js';
@@ -87,6 +88,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 		vscode.commands.registerCommand('syncSettings.review', review),
 		vscode.commands.registerCommand('syncSettings.showSyncHistory', showSyncHistory),
 		vscode.commands.registerCommand('syncSettings.switchProfile', switchProfile),
+		vscode.commands.registerCommand('syncSettings.sync', sync),
 		vscode.commands.registerCommand('syncSettings.upload', upload),
 		vscode.commands.registerCommand('syncSettings.viewDifferences', viewDifferences),
 	);

@@ -3,36 +3,26 @@ import vscode from 'vscode';
 export type Crons = {
 	download?: string;
 	review?: string;
+	sync?: string;
 	upload?: string;
 };
 
 const $cronsIds: Crons = {
-	download: '',
-	review: '',
-	upload: '',
+	sync: '',
 };
 
 export async function setupCrons(): Promise<void> {
-	for(const key in $cronsIds) {
-		if($cronsIds[key]) {
-			await vscode.commands.executeCommand('cronTasks.unregister', $cronsIds[key]);
+	if($cronsIds.sync) {
+		await vscode.commands.executeCommand('cronTasks.unregister', $cronsIds.sync);
 
-			$cronsIds[key] = '';
-		}
+		$cronsIds.sync = '';
 	}
 
 	const config = vscode.workspace.getConfiguration('syncSettings');
 	const crons = config.get<Crons>('crons') ?? {};
+	const expression = crons.sync ?? crons.upload ?? crons.download ?? crons.review;
 
-	if(crons.download) {
-		$cronsIds.download = await vscode.commands.executeCommand('cronTasks.register', crons.download, 'syncSettings.download');
-	}
-
-	if(crons.review) {
-		$cronsIds.review = await vscode.commands.executeCommand('cronTasks.register', crons.review, 'syncSettings.review');
-	}
-
-	if(crons.upload) {
-		$cronsIds.upload = await vscode.commands.executeCommand('cronTasks.register', crons.upload, 'syncSettings.upload');
+	if(expression) {
+		$cronsIds.sync = await vscode.commands.executeCommand('cronTasks.register', expression, 'syncSettings.sync');
 	}
 }

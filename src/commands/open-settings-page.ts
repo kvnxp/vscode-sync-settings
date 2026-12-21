@@ -59,7 +59,10 @@ export function getSettingsPageData(): SettingsPageData { // {{{
 	const settings = Settings.get();
 	const config = vscode.workspace.getConfiguration('syncSettings');
 	const resources = config.get<string[]>('resources') ?? $defaultResources;
-	const crons = config.get<Crons>('crons') ?? {};
+	const configuredCrons = config.get<Crons>('crons') ?? {};
+	// legacy per-action crons (upload/download/review) migrate to the single smart sync cron
+	const migratedSync = configuredCrons.sync ?? configuredCrons.upload ?? configuredCrons.download ?? configuredCrons.review;
+	const crons: Crons = migratedSync === undefined ? {} : { sync: migratedSync };
 	const lastSync = getLastSync();
 
 	return {
@@ -275,7 +278,10 @@ function validateRepository(repository: RepositorySettings): void { // {{{
 
 function validateCrons(crons: Crons): void { // {{{
 	for(const [key, expression] of Object.entries(crons)) {
-		if(expression && !/^\S+(?:\s\S+){4,5}$/.test(expression)) {
+		if(!expression) {
+			continue;
+		}
+		if(!/^\S+(?:\s\S+){4,5}$/.test(expression)) {
 			throw new Error(`The \`${key}\` schedule must be a valid cron expression with 5 or 6 fields`);
 		}
 	}
@@ -867,15 +873,15 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 
 		<section class="card" aria-labelledby="schedule-heading">
 			<h2 id="schedule-heading">Schedule</h2>
-			<p class="section-desc">Automatically run upload, download or review at fixed times. Custom schedules use a cron expression with 5 or 6 fields and require the Cron Tasks extension.</p>
+			<p class="section-desc">At the set time, Sync Settings reviews your local and remote settings and then uploads or downloads automatically. If both sides changed, it asks you to choose. Custom schedules use a cron expression with 5 or 6 fields and require the Cron Tasks extension.</p>
 
 			<fieldset>
 				<legend class="sr-only">Schedule</legend>
 
 				<div class="schedule-row">
-					<label for="upload-schedule">Upload</label>
+					<label for="sync-schedule">Sync</label>
 					<div class="schedule-controls">
-						<select id="upload-schedule" name="upload-schedule">
+						<select id="sync-schedule" name="sync-schedule">
 							<option value="off">Off</option>
 							<option value="tenminutes">Every 10 minutes</option>
 							<option value="thirtyminutes">Every 30 minutes</option>
@@ -885,43 +891,10 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 							<option value="weekly">Weekly (Monday 08:00)</option>
 							<option value="custom">Custom (cron)</option>
 						</select>
-						<input id="upload-cron" name="upload-cron" type="text" placeholder="0 */6 * * *" aria-label="Custom cron expression for upload" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+						<input id="sync-cron" name="sync-cron" type="text" placeholder="0 * * * *" aria-label="Custom cron expression for sync" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
 					</div>
 				</div>
-
-				<div class="schedule-row">
-					<label for="download-schedule">Download</label>
-					<div class="schedule-controls">
-						<select id="download-schedule" name="download-schedule">
-							<option value="off">Off</option>
-							<option value="tenminutes">Every 10 minutes</option>
-							<option value="thirtyminutes">Every 30 minutes</option>
-							<option value="hourly">Every hour</option>
-							<option value="sixhours">Every 6 hours</option>
-							<option value="daily">Daily (08:00)</option>
-							<option value="weekly">Weekly (Monday 08:00)</option>
-							<option value="custom">Custom (cron)</option>
-						</select>
-						<input id="download-cron" name="download-cron" type="text" placeholder="0 8 * * *" aria-label="Custom cron expression for download" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
-					</div>
-				</div>
-
-				<div class="schedule-row">
-					<label for="review-schedule">Review</label>
-					<div class="schedule-controls">
-						<select id="review-schedule" name="review-schedule">
-							<option value="off">Off</option>
-							<option value="tenminutes">Every 10 minutes</option>
-							<option value="thirtyminutes">Every 30 minutes</option>
-							<option value="hourly">Every hour</option>
-							<option value="sixhours">Every 6 hours</option>
-							<option value="daily">Daily (08:00)</option>
-							<option value="weekly">Weekly (Monday 08:00)</option>
-							<option value="custom">Custom (cron)</option>
-						</select>
-						<input id="review-cron" name="review-cron" type="text" placeholder="0 8 * * 1" aria-label="Custom cron expression for review" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
-					</div>
-				</div>
+			
 			</fieldset>
 		</section>
 
@@ -930,6 +903,10 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 			<p class="section-desc">Run a synchronization now using your saved settings. Save your changes first if you just edited the configuration above.</p>
 
 			<div class="actions">
+				<button type="button" id="sync">
+					<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5v-9M3 5.5 5 3.5l2 2M11 3.5v9M9 10.5l2 2 2-2"/></svg>
+					Sync
+				</button>
 				<button type="button" id="upload">
 					<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 12.5v-9M4.8 6.8 8 3.6l3.2 3.2M2.5 13.5h11"/></svg>
 					Upload
@@ -993,7 +970,8 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 			},
 		};
 
-		const ACTIONS = ['download', 'review', 'upload'];
+		const CRON_ACTIONS = ['sync'];
+		const QUICK_ACTIONS = ['download', 'review', 'sync', 'upload'];
 
 		const SCHEDULES = {
 			daily: '0 8 * * *',
@@ -1244,7 +1222,7 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 				$cron.style.display = '';
 			}
 			else {
-				$select.value = known ?? 'off';
+				$select.value = known ?? 'hourly';
 				$cron.value = '';
 				$cron.style.display = 'none';
 			}
@@ -1266,7 +1244,7 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 			button.disabled = busy;
 		}
 
-		for(const action of ACTIONS) {
+		for(const action of CRON_ACTIONS) {
 			document.getElementById(action + '-schedule').addEventListener('change', () => {
 				const $select = document.getElementById(action + '-schedule');
 				const $cron = document.getElementById(action + '-cron');
@@ -1277,7 +1255,9 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 					$cron.value = '';
 				}
 			});
+		}
 
+		for(const action of QUICK_ACTIONS) {
 			document.getElementById(action).addEventListener('click', () => {
 				setBusy(document.getElementById(action), true);
 				api.postMessage({ command: 'run', action });
@@ -1318,12 +1298,8 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 
 			const crons = {};
 
-			for(const action of ACTIONS) {
-				const cron = getCron(action);
-
-				if(cron) {
-					crons[action] = cron;
-				}
+			for(const action of CRON_ACTIONS) {
+				crons[action] = getCron(action);
 			}
 
 			setBusy($save, true);
@@ -1351,7 +1327,7 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 					element.checked = resources.includes(element.value);
 				}
 
-				for(const action of ACTIONS) {
+				for(const action of CRON_ACTIONS) {
 					setCronUI(action, crons[action]);
 				}
 
@@ -1388,7 +1364,7 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 				renderLastSync(message.data);
 			}
 			else if(message.command === 'actionDone') {
-				for(const action of ACTIONS) {
+				for(const action of QUICK_ACTIONS) {
 					setBusy(document.getElementById(action), false);
 				}
 			}
