@@ -122,6 +122,43 @@ describe('download', () => {
 		expect(vscode.outputLines).to.include('[info] restore done');
 	}); // }}}
 
+	it('applies changes without asking when restart is required', async () => { // {{{
+		vol.fromJSON({
+			'/repository/profiles/main/.sync.yml': dotsyncFxt.yml.empty,
+			'/repository/profiles/main/data/extensions.yml': extensionsFxt.yml.empty,
+			'/repository/profiles/main/data/settings.json': userSettingsFxt.json.basics,
+		});
+
+		vscode.setSettings({
+			'syncSettings.restartMode': 'restart-app',
+		});
+
+		const repository = await RepositoryFactory.get();
+		const result = await repository.download();
+
+		expect(result).to.eql(true);
+		expect(vol.readFileSync('/user/settings.json', 'utf8')).to.eql(userSettingsFxt.json.basics);
+	}); // }}}
+
+	it('aborts before applying when the restart prompt is declined', async () => { // {{{
+		vol.fromJSON({
+			'/repository/profiles/main/.sync.yml': dotsyncFxt.yml.empty,
+			'/repository/profiles/main/data/extensions.yml': extensionsFxt.yml.empty,
+			'/repository/profiles/main/data/settings.json': userSettingsFxt.json.basics,
+		});
+
+		vscode.setSettings({
+			'syncSettings.askBeforeRestart': true,
+			'syncSettings.restartMode': 'restart-app',
+		});
+
+		const repository = await RepositoryFactory.get();
+		const result = await repository.download();
+
+		expect(result).to.eql(false);
+		expect(vol.readFileSync('/user/settings.json', 'utf8')).to.not.eql(userSettingsFxt.json.basics);
+	}); // }}}
+
 	describe('extensions', () => {
 		it('add', async () => { // {{{
 			vol.fromJSON({

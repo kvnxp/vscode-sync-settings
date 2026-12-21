@@ -13,6 +13,7 @@ import { Logger } from '../utils/logger.js';
 import { unsafeCast } from '../utils/unsafe-cast.js';
 
 export type SettingsPageData = {
+	askBeforeRestart?: boolean;
 	crons?: Crons;
 	lastSync?: SyncHistoryEntry;
 	repository: Partial<RepositorySettings> & {
@@ -64,8 +65,10 @@ export function getSettingsPageData(): SettingsPageData { // {{{
 	const migratedSync = configuredCrons.sync ?? configuredCrons.upload ?? configuredCrons.download ?? configuredCrons.review;
 	const crons: Crons = migratedSync === undefined ? {} : { sync: migratedSync };
 	const lastSync = getLastSync();
+	const askBeforeRestart = config.get<boolean>('askBeforeRestart') ?? false;
 
 	return {
+		askBeforeRestart,
 		crons,
 		...(lastSync ? { lastSync } : {}),
 		repository: settings.repository,
@@ -92,6 +95,10 @@ export async function setSettingsPageData(data: SettingsPageData): Promise<void>
 	await vscode.workspace.getConfiguration('syncSettings').update('resources', resources, vscode.ConfigurationTarget.Global);
 
 	await vscode.workspace.getConfiguration('syncSettings').update('crons', crons, vscode.ConfigurationTarget.Global);
+
+	if(data.askBeforeRestart !== undefined) {
+		await vscode.workspace.getConfiguration('syncSettings').update('askBeforeRestart', data.askBeforeRestart, vscode.ConfigurationTarget.Global);
+	}
 
 	const commands = await vscode.commands.getCommands();
 
@@ -696,6 +703,24 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 			padding-bottom: 0;
 		}
 
+		.restart-option {
+			border-top: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border));
+			margin-top: 4px;
+			padding-top: 14px;
+		}
+
+		.restart-option label {
+			align-items: center;
+			display: inline-flex;
+			font-weight: 600;
+			gap: 8px;
+		}
+
+		.restart-option .section-desc {
+			margin-bottom: 0;
+			margin-top: 6px;
+		}
+
 		.schedule-controls {
 			display: flex;
 			flex-direction: column;
@@ -897,6 +922,14 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 				</div>
 			
 			</fieldset>
+
+			<div class="restart-option">
+				<label for="ask-before-restart">
+					<input id="ask-before-restart" name="ask-before-restart" type="checkbox">
+					Ask before restarting the editor after a download
+				</label>
+				<p class="section-desc">When a download requires restarting the editor, ask for confirmation first. If unchecked, changes are applied and the editor restarts or reloads automatically.</p>
+			</div>
 		</section>
 
 		<section class="card" aria-labelledby="actions-heading">
@@ -1317,14 +1350,16 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 			$status.textContent = 'Saving…';
 			$status.className = 'dirty';
 
-			api.postMessage({ command: 'save', data: { crons, repository, resources } });
+			api.postMessage({ command: 'save', data: { askBeforeRestart: document.getElementById('ask-before-restart').checked, crons, repository, resources } });
 		});
 
 		window.addEventListener('message', (event) => {
 			const message = event.data;
 
 			if(message.command === 'state') {
-				const { crons, lastSync, repository, resources } = message.data;
+				const { askBeforeRestart, crons, lastSync, repository, resources } = message.data;
+
+				document.getElementById('ask-before-restart').checked = askBeforeRestart === true;
 
 				$type.value = repository.type;
 				document.getElementById('path').value = repository.path ?? '';

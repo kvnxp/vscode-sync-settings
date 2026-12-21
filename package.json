@@ -497,6 +497,15 @@
 						"sync"
 					]
 				},
+				"syncSettings.askBeforeRestart": {
+					"type": "boolean",
+					"description": "Ask for confirmation before restarting the editor after a download that requires it. When disabled, changes are applied and the editor restarts or reloads automatically.",
+					"default": false,
+					"scope": "application",
+					"tags": [
+						"sync"
+					]
+				},
 				"syncSettings.restartBinary": {
 					"type": "string",
 					"description": "Path of the binary file to launch. Used only on Linux for shared Electron.",

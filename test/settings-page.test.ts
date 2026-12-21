@@ -345,9 +345,28 @@ describe('settings page', () => {
 				},
 			});
 			expect(sentMessages).to.eql([
-				{ command: 'state', data: { crons: {}, repository: { path: '/repository', type: RepositoryType.FILE }, resources: ['extensions', 'keybindings', 'profiles', 'settings', 'snippets', 'uiState'] } },
+				{ command: 'state', data: { askBeforeRestart: false, crons: {}, repository: { path: '/repository', type: RepositoryType.FILE }, resources: ['extensions', 'keybindings', 'profiles', 'settings', 'snippets', 'uiState'] } },
 				{ command: 'saved' },
 			]);
+		}); // }}}
+	}); // }}}
+
+	describe('askBeforeRestart', () => { // {{{
+		it('defaults to false', () => { // {{{
+			expect(getSettingsPageData().askBeforeRestart).to.eql(false);
+		}); // }}}
+
+		it('reads and persists the setting', async () => { // {{{
+			await setSettingsPageData({
+				askBeforeRestart: true,
+				repository: {
+					path: '/repository',
+					type: RepositoryType.FILE,
+				},
+				resources: ['settings'],
+			});
+
+			expect(getSettingsPageData().askBeforeRestart).to.eql(true);
 		}); // }}}
 	}); // }}}
 

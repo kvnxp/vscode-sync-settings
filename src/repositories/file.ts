@@ -75,6 +75,7 @@ type UIStateDiff = {
 };
 
 export class FileRepository extends Repository {
+	protected _askBeforeRestart: boolean;
 	protected _hooks: Record<Hook, string[]>;
 	protected _restartBinary: string | undefined;
 	protected _restartMode: RestartMode;
@@ -95,6 +96,7 @@ export class FileRepository extends Repository {
 			[Hook.PreUpload]: parseHook(hooksStg[Hook.PreUpload], hooksCfg.get('preUpload')),
 		};
 
+		this._askBeforeRestart = vscode.workspace.getConfiguration('syncSettings').get<boolean>('askBeforeRestart') ?? false;
 		this._restartMode = vscode.workspace.getConfiguration('syncSettings').get<RestartMode>('restartMode') ?? 'auto';
 		this._restartBinary = vscode.workspace.getConfiguration('syncSettings').get<string>('restartBinary');
 	} // }}}
@@ -318,7 +320,7 @@ export class FileRepository extends Repository {
 		else {
 			const restart = await this.shouldRestartApp(resources, userDataPath);
 
-			if(restart) {
+			if(restart && this._askBeforeRestart) {
 				const result = await vscode.window.showInformationMessage(
 					`Source: ${EXTENSION_NAME}\n\nThe editor will be restarted after applying the profile.\nDo you want to continue?`,
 					{
