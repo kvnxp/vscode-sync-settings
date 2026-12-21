@@ -56,18 +56,24 @@ jobs:
           sha256sum "$VSIX_NAME" | cut -d ' ' -f 1 > "$VSIX_NAME.sha256"
           echo "VSIX_NAME=$VSIX_NAME" >> "$GITHUB_ENV"
 
-      - name: Publish nightly release
+      - name: Publish release
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="Automatic build of main at ${{ github.sha }}"
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v$VERSION"
+          NOTES=$(printf 'Sync Manager %s\n\nAutomatic build of `main` at %s\n\n## Installation\n1. Download the .vsix asset below\n2. In your editor, open the Command Palette (Meta+Shift+P)\n3. Type `Install from VSIX` and select the downloaded file' "$TAG" "${{ github.sha }}")
 
           if gh release view nightly >/dev/null 2>&1; then
-            gh release upload nightly "$VSIX_NAME" "$VSIX_NAME.sha256" --clobber
-            gh release edit nightly --title "Nightly (main)" --prerelease --notes "$NOTES"
+            gh release delete nightly --yes --cleanup-tag
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$VSIX_NAME" "$VSIX_NAME.sha256" --clobber
+            gh release edit "$TAG" --title "Sync Manager $TAG" --latest --notes "$NOTES"
           else
-            gh release create nightly "$VSIX_NAME" "$VSIX_NAME.sha256" --title "Nightly (main)" --prerelease --notes "$NOTES"
+            gh release create "$TAG" "$VSIX_NAME" "$VSIX_NAME.sha256" --title "Sync Manager $TAG" --latest --notes "$NOTES"
           fi
 
       - name: Upload VSIX artifact
