@@ -99,7 +99,6 @@ async function askConflict(baseline: Awaited<ReturnType<typeof loadBaselineHashe
 		},
 		'Download (keep remote)',
 		'Upload (force local)',
-		'Cancel',
 	);
 
 	if(choice === 'Download (keep remote)') {
