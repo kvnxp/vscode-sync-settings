@@ -928,7 +928,7 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 					<input id="ask-before-restart" name="ask-before-restart" type="checkbox">
 					Ask before restarting the editor after a download
 				</label>
-				<p class="section-desc">When a download requires restarting the editor, ask for confirmation first. If unchecked, changes are applied and the editor restarts or reloads automatically.</p>
+				<p class="section-desc">When a download requires restarting the editor, ask for confirmation first and restart only if confirmed. If unchecked, changes are applied without restarting automatically; restart the editor manually.</p>
 			</div>
 		</section>
 

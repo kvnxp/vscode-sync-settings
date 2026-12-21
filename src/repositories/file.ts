@@ -379,7 +379,14 @@ export class FileRepository extends Repository {
 
 			Logger.info('restore done');
 
-			await restartEditor(restart, reloadWindow, this._restartMode, this._restartBinary);
+			if(restart || reloadWindow) {
+				if(this._askBeforeRestart) {
+					await restartEditor(restart, reloadWindow, this._restartMode, this._restartBinary);
+				}
+				else {
+					Logger.info('Automatic restart skipped: askBeforeRestart is disabled, restart the editor manually to apply all changes');
+				}
+			}
 		}
 
 		return true;

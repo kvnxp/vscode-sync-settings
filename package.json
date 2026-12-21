@@ -499,7 +499,7 @@
 				},
 				"syncSettings.askBeforeRestart": {
 					"type": "boolean",
-					"description": "Ask for confirmation before restarting the editor after a download that requires it. When disabled, changes are applied and the editor restarts or reloads automatically.",
+					"description": "Ask for confirmation before restarting the editor after a download that requires it, and restart only if confirmed. When disabled, changes are applied without restarting automatically; restart the editor manually.",
 					"default": false,
 					"scope": "application",
 					"tags": [
