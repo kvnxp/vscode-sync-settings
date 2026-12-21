@@ -38,7 +38,7 @@ describe('webdav.download', () => {
 
 	it('empty', async () => { // {{{
 		vol.fromJSON({
-			'/webdav/.vsx': 'zokugun.sync-settings',
+			'/webdav/.vsx': 'kvnxp.sync-manager',
 			'/webdav/profiles/main/.sync.yml': dotsyncFxt.yml.empty,
 			'/webdav/profiles/main/data/extensions.yml': extensionsFxt.yml.empty,
 		});
@@ -54,7 +54,7 @@ describe('webdav.download', () => {
 	describe('extensions', () => {
 		it('add', async () => { // {{{
 			vol.fromJSON({
-				'/webdav/.vsx': 'zokugun.sync-settings',
+				'/webdav/.vsx': 'kvnxp.sync-manager',
 				'/webdav/profiles/main/.sync.yml': dotsyncFxt.yml.empty,
 				'/webdav/profiles/main/data/extensions.yml': yaml.stringify({
 					disabled: ['pub1.ext3', 'pub3.ext1'],
@@ -81,7 +81,7 @@ describe('webdav.download', () => {
 
 		it('remove', async () => { // {{{
 			vol.fromJSON({
-				'/webdav/.vsx': 'zokugun.sync-settings',
+				'/webdav/.vsx': 'kvnxp.sync-manager',
 				'/webdav/profiles/main/.sync.yml': dotsyncFxt.yml.empty,
 				'/webdav/profiles/main/data/extensions.yml': extensionsFxt.yml.empty,
 			});

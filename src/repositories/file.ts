@@ -37,6 +37,7 @@ import { getExtensionDataUri } from '../utils/get-extension-data-uri.js';
 import { getIgnoredSettings } from '../utils/get-ignored-settings.js';
 import { getUserDataPath } from '../utils/get-user-data-path.js';
 import { insertProperties } from '../utils/insert-properties.js';
+import { allowUntrustedExtensions } from '../utils/allow-untrusted-extensions.js';
 import { installExtension } from '../utils/install-extension.js';
 import { isEmpty } from '../utils/is-empty.js';
 import { listEditorSnippets } from '../utils/list-editor-snippets.js';
@@ -931,6 +932,11 @@ export class FileRepository extends Repository {
 
 		const { builtin, disabled, enabled, uninstall } = await this.listProfileExtensions();
 
+		if(!vscode.workspace.isTrusted) {
+			// extensions in the saved list were already allowed by the user, so pre-authorize them in restricted mode instead of letting VS Code prompt per extension
+			await allowUntrustedExtensions([...disabled, ...enabled].map(({ id }) => id));
+		}
+
 		if(await canManageExtensions()) {
 			if(local) {
 				for(const { id, version } of disabled) {
@@ -1357,8 +1363,8 @@ export class FileRepository extends Repository {
 		for(let file of additionalFiles) {
 			file = file.replaceAll('\\', '/');
 
-			if(file.endsWith('/zokugun.sync-settings/settings.yml')) {
-				throw new Error('The file `zokugun.sync-settings/settings.yml` mustn\'t be synchronized.');
+			if(file.endsWith(`/${this._settings.extensionId}/settings.yml`)) {
+				throw new Error(`The file \`${this._settings.extensionId}/settings.yml\` mustn't be synchronized.`);
 			}
 
 			const source = await this.expandPath(file);

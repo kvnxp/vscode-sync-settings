@@ -1,21 +1,21 @@
 {
-	"name": "sync-settings",
-	"displayName": "Sync Settings",
+	"name": "sync-manager",
+	"displayName": "Sync Manager",
 	"description": "Easily synchronize your settings",
 	"version": "0.21.2",
 	"author": {
 		"name": "Baptiste Augrain",
 		"email": "daiyam@zokugun.org"
 	},
-	"publisher": "zokugun",
+	"publisher": "kvnxp",
 	"license": "MIT",
-	"homepage": "https://github.com/zokugun/vscode-sync-settings",
+	"homepage": "https://github.com/kvnxp/vscode-sync-settings",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/zokugun/vscode-sync-settings.git"
+		"url": "https://github.com/kvnxp/vscode-sync-settings.git"
 	},
 	"bugs": {
-		"url": "https://github.com/zokugun/vscode-sync-settings/discussions/categories/issue-triage"
+		"url": "https://github.com/kvnxp/vscode-sync-settings/issues"
 	},
 	"engines": {
 		"vscode": "^1.65.0"
@@ -146,6 +146,7 @@
 		"onCommand:syncSettings.openSettingsPage",
 		"onCommand:syncSettings.reset",
 		"onCommand:syncSettings.review",
+		"onCommand:syncSettings.showSyncHistory",
 		"onCommand:syncSettings.switchProfile",
 		"onCommand:syncSettings.upload",
 		"onCommand:syncSettings.viewDifferences"
@@ -219,6 +220,11 @@
 				"category": "Sync Settings"
 			},
 			{
+				"command": "syncSettings.showSyncHistory",
+				"title": "Show synchronization history",
+				"category": "Sync Settings"
+			},
+			{
 				"command": "syncSettings.switchProfile",
 				"title": "Switch to profile",
 				"category": "Sync Settings"
@@ -277,7 +283,7 @@
 						"upload": {
 							"type": "string",
 							"description": "Automatically upload the settings at the specified time",
-							"default": ""
+							"default": "0 * * * *"
 						}
 					},
 					"default": {},
@@ -368,12 +374,12 @@
 				},
 				"syncSettings.ignoredExtensions": {
 					"type": "array",
-					"markdownDescription": "List of extensions to be ignored while synchronizing. The identifier of an extension is always `${publisher}.${name}`. For example: `zokugun.sync-settings`.",
+					"markdownDescription": "List of extensions to be ignored while synchronizing. The identifier of an extension is always `${publisher}.${name}`. For example: `kvnxp.sync-manager`.",
 					"items": [
 						{
 							"type": "string",
 							"pattern": "^([a-z0-9A-Z][a-z0-9-A-Z]*)\\.([a-z0-9A-Z][a-z0-9-A-Z]*)$",
-							"errorMessage": "Expected format '${publisher}.${name}'. Example: 'zokugun.sync-settings'."
+							"errorMessage": "Expected format '${publisher}.${name}'. Example: 'kvnxp.sync-manager'."
 						}
 					],
 					"default": [],
@@ -559,10 +565,5 @@
 		"profile",
 		"settings",
 		"sync"
-	],
-	"__metadata": {
-		"id": "96e8e36b-03bd-44a6-b158-b7ad48d2e58f",
-		"publisherDisplayName": "zokugun",
-		"publisherId": "7981b718-ae65-4fd8-ad42-96331c0f9872"
-	}
+	]
 }

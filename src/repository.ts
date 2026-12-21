@@ -64,6 +64,15 @@ export abstract class Repository {
 		return this._profile;
 	} // }}}
 
+	// forced variants skip the pull step
+	public async forceDownload(): Promise<boolean> { // {{{
+		return this.download();
+	} // }}}
+
+	public async forceUpload(): Promise<boolean> { // {{{
+		return this.upload();
+	} // }}}
+
 	public async listEditorExtensions(ignoredExtensions: string[], allInstalledExtensions: boolean = false): Promise<ExtensionList> { // {{{
 		if(EDITOR_MODE === EditorMode.Theia) {
 			return this.listTheiaExtensions(ignoredExtensions, allInstalledExtensions);
@@ -72,6 +81,7 @@ export abstract class Repository {
 			return this.listVSCodeExtensions(ignoredExtensions, allInstalledExtensions);
 		}
 	} // }}}
+
 
 	public async setProfile(profile: string): Promise<void> { // {{{
 		this._profile = profile;

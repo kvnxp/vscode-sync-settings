@@ -42,6 +42,22 @@ describe('upload', () => {
 		}));
 	}); // }}}
 
+	it('forceUpload', async () => { // {{{
+		vscode.setExtensions({
+			disabled: [],
+			enabled: ['pub1.ext1'],
+		});
+
+		const repository = await RepositoryFactory.get();
+
+		await repository.forceUpload();
+
+		expect(vol.readFileSync('/repository/profiles/main/data/extensions.yml', 'utf8')).to.eql(vscode.ext2yml({
+			disabled: [],
+			enabled: ['pub1.ext1'],
+		}));
+	}); // }}}
+
 	it('extensions', async () => { // {{{
 		vscode.setExtensions({
 			disabled: ['pub1.ext3', 'pub3.ext1'],
@@ -285,13 +301,13 @@ describe('upload', () => {
 		it('settings.yml', async () => { // {{{
 			vscode.setSettings({
 				'syncSettings.additionalFiles': [
-					'~globalStorage/zokugun.sync-settings/settings.yml',
+					'~globalStorage/kvnxp.sync-manager/settings.yml',
 				],
 			});
 
 			const repository = await RepositoryFactory.get();
 
-			await expect(repository.upload()).to.be.rejectedWith('The file `zokugun.sync-settings/settings.yml` mustn\'t be synchronized.');
+			await expect(repository.upload()).to.be.rejectedWith('The file `kvnxp.sync-manager/settings.yml` mustn\'t be synchronized.');
 		}); // }}}
 	});
 

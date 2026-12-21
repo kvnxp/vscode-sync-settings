@@ -67,7 +67,7 @@ describe('webdav.upload', () => {
 	it('temp', async () => { // {{{
 		vol.fromJSON({
 			'/webdav/.profiles/main/extensions.yml': 'old upload',
-			'/webdav/.vsx': 'zokugun.sync-settings',
+			'/webdav/.vsx': 'kvnxp.sync-manager',
 		});
 
 		const repository = await RepositoryFactory.get();

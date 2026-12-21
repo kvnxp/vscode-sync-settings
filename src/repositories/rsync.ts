@@ -43,6 +43,20 @@ export class RsyncRepository extends FileRepository {
 		return false;
 	} // }}}
 
+	public override async forceDownload(): Promise<boolean> { // {{{
+		this._initialized = true;
+
+		return this.restoreProfile();
+	} // }}}
+
+	public override async forceUpload(): Promise<boolean> { // {{{
+		this._initialized = true;
+
+		await this.serializeProfile();
+
+		return this.push();
+	} // }}}
+
 	public override async initialize(): Promise<void> { // {{{
 		await TemporaryRepository.initialize(this._settings, this.type, this._remoteUrl);
 
@@ -93,6 +107,7 @@ export class RsyncRepository extends FileRepository {
 
 		return false;
 	} // }}}
+
 
 	protected async push(): Promise<boolean> { // {{{
 		Logger.info('push to remote');

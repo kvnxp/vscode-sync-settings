@@ -70,6 +70,29 @@ export class WebDAVRepository extends FileRepository {
 		return super.download();
 	} // }}}
 
+	public override async forceDownload(): Promise<boolean> { // {{{
+		this._initialized = true;
+
+		return super.download();
+	} // }}}
+
+	public override async forceUpload(): Promise<boolean> { // {{{
+		this._initialized = true;
+
+		await this.serializeProfile();
+
+		try {
+			this.configureTLS();
+
+			await this.push();
+		}
+		finally {
+			this.restoreTLS();
+		}
+
+		return true;
+	} // }}}
+
 	public override async initialize(): Promise<void> { // {{{
 		await TemporaryRepository.initialize(this._settings, this.type, this._url, JSON.stringify(this._options));
 
@@ -157,14 +180,18 @@ export class WebDAVRepository extends FileRepository {
 		return true;
 	} // }}}
 
+
 	public override async terminate(): Promise<void> { // {{{
 		await TemporaryRepository.terminate(this._settings);
 	} // }}}
 
+
 	public override async upload(): Promise<boolean> { // {{{
 		this.checkInitialized();
 
-		await super.upload();
+		if(!await super.upload()) {
+			return false;
+		}
 
 		try {
 			this.configureTLS();
@@ -177,6 +204,7 @@ export class WebDAVRepository extends FileRepository {
 
 		return true;
 	} // }}}
+
 
 	protected configureTLS(): void { // {{{
 		if(this._ignoreTLSErrors) {
@@ -294,7 +322,7 @@ export class WebDAVRepository extends FileRepository {
 	protected async validate(): Promise<void> { // {{{
 		const files: string[] = safeCast<string[]>(await this._fs!.readdir('/'));
 		if(files.length === 0) {
-			await this._fs!.writeFile('/.vsx', 'zokugun.sync-settings', 'utf8');
+			await this._fs!.writeFile('/.vsx', this._settings.extensionId, 'utf8');
 
 			Logger.info('The working directory is empty. Continue.');
 
@@ -303,7 +331,8 @@ export class WebDAVRepository extends FileRepository {
 		else if(files.includes('.vsx')) {
 			const data = safeCast<string>(await this._fs!.readFile('/.vsx', 'utf8'));
 
-			if(data === 'zokugun.sync-settings') {
+			// legacy marker from the previous publisher id stays valid
+			if(data === this._settings.extensionId || data === 'zokugun.sync-settings') {
 				Logger.info('The working directory is valid. Continue.');
 
 				return;

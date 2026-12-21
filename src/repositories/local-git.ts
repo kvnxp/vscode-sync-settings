@@ -61,6 +61,46 @@ export class LocalGitRepository extends FileRepository {
 		await this.push(CommitType.INIT, newProfile);
 	} // }}}
 
+	public override async forceDownload(): Promise<boolean> { // {{{
+		await fse.ensureDir(this._rootPath);
+
+		await this._git.cwd(this._rootPath);
+
+		if(!await this._git.checkIsRepo() && !await this.initRepo()) {
+			return false;
+		}
+
+		const branches = await this._git.branchLocal();
+
+		if(!branches.all.includes(this._branch)) {
+			return false;
+		}
+
+		await this._git.checkout(this._branch);
+
+		this._initialized = true;
+
+		return super.download();
+	} // }}}
+
+	public override async forceUpload(): Promise<boolean> { // {{{
+		await fse.ensureDir(this._rootPath);
+
+		await this._git.cwd(this._rootPath);
+
+		if(!await this._git.checkIsRepo() && !await this.initRepo()) {
+			return false;
+		}
+
+		await this._git.checkout(['-B', this._branch]);
+
+		this._initialized = true;
+
+		await this.serializeProfile();
+
+		return this.push(CommitType.UPDATE);
+	} // }}}
+
 	public override async initialize(): Promise<void> { // {{{
 		if(!await this.pull()) {
 			Logger.error('The git repository can not be pulled');
@@ -84,6 +124,7 @@ export class LocalGitRepository extends FileRepository {
 		this._initialized = true;
 	} // }}}
 
+
 	public override async pull(): Promise<boolean> { // {{{
 		await fse.ensureDir(this._rootPath);
 
@@ -96,11 +137,15 @@ export class LocalGitRepository extends FileRepository {
 		return true;
 	} // }}}
 
+
 	public override async upload(): Promise<boolean> { // {{{
-		await super.upload();
+		if(!await super.upload()) {
+			return false;
+		}
 
 		return this.push(CommitType.UPDATE);
 	} // }}}
+
 
 	protected async getVersion(): Promise<string> { // {{{
 		if(this._version) {

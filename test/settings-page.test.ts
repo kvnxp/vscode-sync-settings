@@ -5,7 +5,7 @@ import yaml from 'yaml';
 
 import { context } from './mocks/context.js';
 import * as vscode from './mocks/vscode.js';
-import { getSettingsPageData, handleSettingsPageMessage, RepositoryFactory, RepositoryType, setSettingsPageData, Settings, type SettingsPageMessage, settingsPageViewProvider } from './rewires/settings-page.js';
+import { getSettingsPageData, handleSettingsPageMessage, loadSyncHistory, RepositoryFactory, RepositoryType, review, setSettingsPageData, Settings, type SettingsPageMessage, settingsPageViewProvider } from './rewires/settings-page.js';
 import { fixtures } from './utils/fixtures.js';
 import { unsafeCast } from '../src/utils/unsafe-cast.js';
 
@@ -15,8 +15,27 @@ function readSettingsFile(): Record<string, unknown> {
 	return unsafeCast<Record<string, unknown>>(yaml.parse(String(vol.readFileSync('/globalStorage/extension/settings.yml', 'utf8'))));
 }
 
+function stubInformationMessage(choice: string | undefined, sent: string[]): void {
+	let first = true;
+
+	unsafeCast<{ showInformationMessage: (message: string) => Promise<string | undefined> }>(vscode.vscode.window).showInformationMessage = async (message: string) => {
+		sent.push(message);
+
+		if(first) {
+			first = false;
+
+			return choice;
+		}
+
+		return undefined;
+	};
+}
+
 describe('settings page', () => {
+	const dotsyncFxt = fixtures('dotsync');
+	const extensionsFxt = fixtures('extensions');
 	const settingsFxt = fixtures('settings');
+	const userSettingsFxt = fixtures('user-settings');
 
 	beforeEach(async () => { // {{{
 		vol.reset();
@@ -28,6 +47,7 @@ describe('settings page', () => {
 
 		await RepositoryFactory.reset();
 		await Settings.load(context);
+		await loadSyncHistory(context);
 	}); // }}}
 
 	describe('get', () => { // {{{
@@ -297,6 +317,8 @@ describe('settings page', () => {
 			resolve({ webview });
 
 			expect(webview.html).to.include('<!DOCTYPE html>');
+			expect(webview.html).to.include('@keyframes sync-spin');
+			expect(webview.html).to.include('actionDone');
 
 			await onMessage?.({ command: 'ready' });
 
@@ -376,6 +398,95 @@ describe('settings page', () => {
 			await handleSettingsPageMessage(undefined, { action: 'upload' });
 
 			expect(vscode.executedCommands).to.include('syncSettings.upload');
+		}); // }}}
+
+		it('notifies when the action finishes', async () => { // {{{
+			const sent: Array<{ action?: string; command?: string }> = [];
+			const webview = unsafeCast<Parameters<typeof handleSettingsPageMessage>[0]>({
+				postMessage: async (message: { action?: string; command?: string }) => {
+					sent.push(message);
+				},
+			});
+
+			await handleSettingsPageMessage(webview, { action: 'upload' });
+
+			expect(vscode.executedCommands).to.include('syncSettings.upload');
+			expect(sent).to.eql([{ action: 'upload', command: 'actionDone' }]);
+		}); // }}}
+	}); // }}}
+
+	describe('branches', () => { // {{{
+		it('lists branches for a missing local path', async () => { // {{{
+			const sent: Array<{ branches?: string[]; command?: string; error?: string }> = [];
+			const webview = unsafeCast<Parameters<typeof handleSettingsPageMessage>[0]>({
+				postMessage: async (message: { branches?: string[]; command?: string; error?: string }) => {
+					sent.push(message);
+				},
+			});
+
+			await handleSettingsPageMessage(webview, { command: 'listBranches', path: '/definitely-not-a-repo' });
+
+			expect(sent).to.have.lengthOf(1);
+			expect(sent[0].command).to.eql('branches');
+			expect(sent[0].branches).to.eql([]);
+			expect(sent[0].error).to.include('does not exist');
+		}); // }}}
+	}); // }}}
+
+	describe('review', () => { // {{{
+		const changedSettings = JSON.stringify({ syncSettingsPreviewChanged: true });
+
+		function seedSnapshot(): void {
+			vol.fromJSON({
+				'/tmp/.keep': '',
+				'/repository/profiles/main/.sync.yml': dotsyncFxt.yml.empty,
+				'/repository/profiles/main/data/extensions.yml': extensionsFxt.yml.empty,
+				'/repository/profiles/main/data/settings.json': userSettingsFxt.json.basics,
+				'/user/settings.json': changedSettings,
+			});
+		}
+
+		it('shows changes in a modal and uploads on Upload', async () => { // {{{
+			seedSnapshot();
+
+			const sent: string[] = [];
+
+			stubInformationMessage('Upload', sent);
+			await review();
+
+			expect(sent[0]).to.include('settings.json');
+			expect(sent[0]).to.include('syncSettingsPreviewChanged');
+			expect(vol.readFileSync('/repository/profiles/main/data/settings.json', 'utf8')).to.include('syncSettingsPreviewChanged');
+		}); // }}}
+
+		it('opens the full diff view on View differences', async () => { // {{{
+			seedSnapshot();
+
+			const sent: string[] = [];
+
+			stubInformationMessage('View differences', sent);
+			await review();
+
+			expect(sent[0]).to.include('syncSettingsPreviewChanged');
+			expect(vscode.executedCommands).to.include('syncSettings.viewDifferences');
+		}); // }}}
+
+		it('does nothing when nothing changed', async () => { // {{{
+			vol.fromJSON({
+				'/tmp/.keep': '',
+				'/user/settings.json': userSettingsFxt.json.basics,
+			});
+
+			const repository = await RepositoryFactory.get();
+
+			await repository.upload();
+
+			const sent: string[] = [];
+
+			stubInformationMessage('Upload', sent);
+			await review();
+
+			expect(sent).to.eql([]);
 		}); // }}}
 	}); // }}}
 });

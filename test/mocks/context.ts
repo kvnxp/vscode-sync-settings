@@ -5,7 +5,7 @@ import { unsafeCast } from '../../src/utils/unsafe-cast.js';
 
 export const context = unsafeCast<ExtensionContext>({
 	extension: {
-		id: 'zokugun.sync-settings',
+		id: 'kvnxp.sync-manager',
 		extensionKind: 1,
 	},
 	globalStorageUri: Uri.file('/globalStorage/extension'),
