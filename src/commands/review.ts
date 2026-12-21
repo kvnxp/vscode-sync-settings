@@ -10,7 +10,7 @@ import { Resource } from '../repository.js';
 import { Settings } from '../settings.js';
 import { EXTENSION_NAME } from '../utils/constants.js';
 import { copyProfile } from '../utils/copy-profile.js';
-import { hasDifferences } from '../utils/has-differences.js';
+import { getTextDiff } from '../utils/get-text-diff.js';
 import { Logger } from '../utils/logger.js';
 
 export async function review(): Promise<void> {
@@ -43,45 +43,66 @@ export async function review(): Promise<void> {
 		const keybindingsPerPlatform = config.get<boolean>('keybindingsPerPlatform') ?? true;
 
 		const profileSettings = await oldRepository.loadProfileSettings();
+		const changed: Array<{ label: string; newContent: string; oldContent: string }> = [];
 
-		let identical = true;
+		const collect = async (label: string, oldUri: Uri, newUri: Uri): Promise<void> => {
+			const oldContent = await readOptional(oldUri);
+			const newContent = await readOptional(newUri);
 
-		const oldExtensionsUri = Uri.file(oldRepository.getProfileExtensionsPath());
-		const newExtensionsUri = Uri.file(newRepository.getProfileExtensionsPath());
-		if(await hasDifferences(oldExtensionsUri, newExtensionsUri)) {
-			identical = false;
-		}
+			if(oldContent !== newContent) {
+				changed.push({ label, newContent: newContent ?? '', oldContent: oldContent ?? '' });
+			}
+		};
 
-		if(identical && !profileSettings.extends) {
+		await collect('extensions.yml', Uri.file(oldRepository.getProfileExtensionsPath()), Uri.file(newRepository.getProfileExtensionsPath()));
+
+		if(!profileSettings.extends) {
 			if(resources.includes(Resource.Settings)) {
-				const oldUri = Uri.file(oldRepository.getProfileUserSettingsPath());
-				const newUri = Uri.file(newRepository.getProfileUserSettingsPath());
-				if(await hasDifferences(oldUri, newUri)) {
-					identical = false;
-				}
+				await collect('settings.json', Uri.file(oldRepository.getProfileUserSettingsPath()), Uri.file(newRepository.getProfileUserSettingsPath()));
 			}
 
-			if(identical && resources.includes(Resource.Keybindings)) {
-				const oldUri = Uri.file(oldRepository.getProfileKeybindingsPath(oldRepository.profile, keybindingsPerPlatform));
-				const newUri = Uri.file(newRepository.getProfileKeybindingsPath(newRepository.profile, keybindingsPerPlatform));
-				if(await hasDifferences(oldUri, newUri)) {
-					identical = false;
-				}
+			if(resources.includes(Resource.Keybindings)) {
+				await collect('keybindings.json', Uri.file(oldRepository.getProfileKeybindingsPath(oldRepository.profile, keybindingsPerPlatform)), Uri.file(newRepository.getProfileKeybindingsPath(newRepository.profile, keybindingsPerPlatform)));
 			}
 		}
 
-		if(!identical) {
+		if(changed.length > 0) {
+			const preview = changed.map((change) => {
+				const diff = getTextDiff(change.oldContent, change.newContent);
+				const shown = diff.slice(0, 12);
+
+				return [
+					change.label,
+					...shown.map((line) => `  ${line}`),
+					...(diff.length > shown.length ? [`  … and ${diff.length - shown.length} more changed lines`] : []),
+				].join('\n');
+			}).join('\n');
+
 			const result = await vscode.window.showInformationMessage(
-				`Source: ${EXTENSION_NAME}\n\nYour settings have been modified since the last save. Do you want to sync your settings?`,
+				`Source: ${EXTENSION_NAME}\n\nYour settings have been modified since the last save:\n\n${preview}`,
 				{
 					modal: true,
 				},
-				'Yes',
+				'Upload',
+				'View differences',
 			);
 
-			if(result === 'Yes') {
+			if(result === 'Upload') {
 				return upload();
+			}
+
+			if(result === 'View differences') {
+				await vscode.commands.executeCommand('syncSettings.viewDifferences');
 			}
 		}
 	}
 }
+
+async function readOptional(uri: Uri): Promise<string | undefined> { // {{{
+	try {
+		return await fse.readFile(uri.fsPath, 'utf8');
+	}
+	catch {
+		return undefined;
+	}
+} // }}}

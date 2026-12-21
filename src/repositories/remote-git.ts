@@ -4,7 +4,7 @@ import fs from 'fs/promises';
 import fse from 'fs-extra';
 import { ResetMode } from 'simple-git';
 
-import { type CommitType, LocalGitRepository } from './local-git.js';
+import { CommitType, LocalGitRepository } from './local-git.js';
 import { exists } from '../utils/exists.js';
 import { Logger } from '../utils/logger.js';
 import { TemporaryRepository } from '../utils/temporary-repository.js';
@@ -29,6 +29,47 @@ export class RemoteGitRepository extends LocalGitRepository {
 		}
 
 		return false;
+	} // }}}
+
+	// the temporary clone is disposable: force discards it and re-clones the configured branch
+	public override async forceDownload(): Promise<boolean> { // {{{
+		await fse.remove(this._rootPath);
+
+		if(await this.createLocalRepository(false)) {
+			this._initialized = true;
+
+			return super.download();
+		}
+
+		return false;
+	} // }}}
+
+	// force upload skips the pull and overwrites the remote branch with the local settings (push uses --force)
+	public override async forceUpload(): Promise<boolean> { // {{{
+		try {
+			await fse.remove(this._rootPath);
+
+			await fs.mkdir(this._rootPath, { recursive: true });
+
+			await this._git.cwd(this._rootPath);
+
+			if(!await this.initRepo()) {
+				return false;
+			}
+
+			await this._git.addRemote('origin', this._remoteUrl);
+
+			this._initialized = true;
+
+			await this.serializeProfile();
+
+			return await this.push(CommitType.UPDATE);
+		}
+		catch(error: unknown) {
+			Logger.error(error);
+
+			return false;
+		}
 	} // }}}
 
 	public override async initialize(): Promise<void> { // {{{

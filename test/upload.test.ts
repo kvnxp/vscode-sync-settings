@@ -42,6 +42,22 @@ describe('upload', () => {
 		}));
 	}); // }}}
 
+	it('forceUpload', async () => { // {{{
+		vscode.setExtensions({
+			disabled: [],
+			enabled: ['pub1.ext1'],
+		});
+
+		const repository = await RepositoryFactory.get();
+
+		await repository.forceUpload();
+
+		expect(vol.readFileSync('/repository/profiles/main/data/extensions.yml', 'utf8')).to.eql(vscode.ext2yml({
+			disabled: [],
+			enabled: ['pub1.ext1'],
+		}));
+	}); // }}}
+
 	it('extensions', async () => { // {{{
 		vscode.setExtensions({
 			disabled: ['pub1.ext3', 'pub3.ext1'],

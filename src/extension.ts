@@ -12,6 +12,7 @@ import { openSettingsPage, SETTINGS_PAGE_VIEW_ID } from './commands/open-setting
 import { reset } from './commands/reset.js';
 import { restart } from './commands/restart.js';
 import { review } from './commands/review.js';
+import { showSyncHistory } from './commands/show-sync-history.js';
 import { switchProfile } from './commands/switch-profile.js';
 import { upload } from './commands/upload.js';
 import { viewDifferences } from './commands/view-differences.js';
@@ -19,6 +20,7 @@ import { setupCrons } from './crons.js';
 import { RepositoryFactory } from './repository-factory.js';
 import { Settings } from './settings.js';
 import { settingsPageViewProvider } from './settings-page-view.js';
+import { loadSyncHistory } from './sync-history.js';
 import { ThrottledDelayer } from './utils/async/throttled-delayer.js';
 import { EXTENSION_NAME } from './utils/constants.js';
 import { detectEditor } from './utils/editor.js';
@@ -66,6 +68,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 	}
 
 	await Settings.load(context);
+	await loadSyncHistory(context);
 
 	const disposables: vscode.Disposable[] = [];
 
@@ -82,6 +85,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 		vscode.commands.registerCommand('syncSettings.reset', reset),
 		vscode.commands.registerCommand('syncSettings.restart', restart),
 		vscode.commands.registerCommand('syncSettings.review', review),
+		vscode.commands.registerCommand('syncSettings.showSyncHistory', showSyncHistory),
 		vscode.commands.registerCommand('syncSettings.switchProfile', switchProfile),
 		vscode.commands.registerCommand('syncSettings.upload', upload),
 		vscode.commands.registerCommand('syncSettings.viewDifferences', viewDifferences),

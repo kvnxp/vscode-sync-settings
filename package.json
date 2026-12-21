@@ -146,6 +146,7 @@
 		"onCommand:syncSettings.openSettingsPage",
 		"onCommand:syncSettings.reset",
 		"onCommand:syncSettings.review",
+		"onCommand:syncSettings.showSyncHistory",
 		"onCommand:syncSettings.switchProfile",
 		"onCommand:syncSettings.upload",
 		"onCommand:syncSettings.viewDifferences"
@@ -219,6 +220,11 @@
 				"category": "Sync Settings"
 			},
 			{
+				"command": "syncSettings.showSyncHistory",
+				"title": "Show synchronization history",
+				"category": "Sync Settings"
+			},
+			{
 				"command": "syncSettings.switchProfile",
 				"title": "Switch to profile",
 				"category": "Sync Settings"
@@ -277,7 +283,7 @@
 						"upload": {
 							"type": "string",
 							"description": "Automatically upload the settings at the specified time",
-							"default": ""
+							"default": "0 * * * *"
 						}
 					},
 					"default": {},

@@ -6,6 +6,36 @@ import { context } from './mocks/context.js';
 import * as vscode from './mocks/vscode.js';
 import { Logger, RepositoryFactory, Settings } from './rewires/repository.js';
 import { fixtures } from './utils/fixtures.js';
+import { unsafeCast } from '../src/utils/unsafe-cast.js';
+
+function stubWarningMessage(choice: string, sent: string[]): void {
+	unsafeCast<{ showWarningMessage: (message: string) => Promise<string> }>(vscode.vscode.window).showWarningMessage = async (message: string) => {
+		sent.push(message);
+
+		return choice;
+	};
+}
+
+function readUntrustedSupport(): unknown {
+	const workspace = unsafeCast<{ getConfiguration: (group: string) => { get: (name: string) => unknown } }>(vscode.vscode.workspace);
+
+	return workspace.getConfiguration('extensions').get('supportUntrustedWorkspaces');
+}
+
+function seedExtensionsToInstall(): void {
+	vol.fromJSON({
+		'/repository/profiles/main/.sync.yml': fixtures('dotsync').yml.empty,
+		'/repository/profiles/main/data/extensions.yml': yaml.stringify({
+			disabled: [],
+			enabled: ['pub1.ext1', 'pub1.ext2'],
+		}),
+	});
+
+	vscode.setExtensions({
+		disabled: [],
+		enabled: ['pub1.ext1'],
+	});
+}
 
 describe('download', () => {
 	const dotsyncFxt = fixtures('dotsync');
@@ -41,6 +71,20 @@ describe('download', () => {
 
 		expect(vscode.outputLines.pop()).to.eql('[info] restore done');
 		expect(vscode.executedCommands.pop()).to.eql(undefined);
+	}); // }}}
+
+	it('forceDownload', async () => { // {{{
+		vol.fromJSON({
+			'/repository/profiles/main/.sync.yml': dotsyncFxt.yml.empty,
+			'/repository/profiles/main/data/extensions.yml': extensionsFxt.yml.empty,
+			'/repository/profiles/main/data/settings.json': userSettingsFxt.json.basics,
+		});
+
+		const repository = await RepositoryFactory.get();
+
+		await repository.forceDownload();
+
+		expect(vol.readFileSync('/user/settings.json', 'utf8')).to.eql(userSettingsFxt.json.basics);
 	}); // }}}
 
 	it('nodotsync', async () => { // {{{
@@ -104,6 +148,63 @@ describe('download', () => {
 				disabled: [],
 				enabled: [],
 			});
+		}); // }}}
+
+		it('restricted mode pre-authorizes saved extensions and installs without warning', async () => { // {{{
+			seedExtensionsToInstall();
+
+			vscode.vscode.workspace.isTrusted = false;
+
+			const sent: string[] = [];
+
+			stubWarningMessage('Cancel', sent);
+
+			const repository = await RepositoryFactory.get();
+
+			await repository.download();
+
+			expect(sent).to.eql([]);
+			expect(vscode.getExtensions()).to.eql({
+				disabled: [],
+				enabled: ['pub1.ext1', 'pub1.ext2'],
+			});
+			expect(readUntrustedSupport()).to.eql({
+				'pub1.ext1': { supported: true },
+				'pub1.ext2': { supported: true },
+			});
+		}); // }}}
+
+		it('restricted mode respects an explicit supported false', async () => { // {{{
+			seedExtensionsToInstall();
+
+			vscode.setSettings({
+				'extensions.supportUntrustedWorkspaces': { 'pub1.ext2': { supported: false } },
+			});
+
+			vscode.vscode.workspace.isTrusted = false;
+
+			const repository = await RepositoryFactory.get();
+
+			await repository.download();
+
+			expect(readUntrustedSupport()).to.eql({
+				'pub1.ext1': { supported: true },
+				'pub1.ext2': { supported: false },
+			});
+		}); // }}}
+
+		it('trusted mode does not write untrusted workspace support', async () => { // {{{
+			seedExtensionsToInstall();
+
+			const repository = await RepositoryFactory.get();
+
+			await repository.download();
+
+			expect(vscode.getExtensions()).to.eql({
+				disabled: [],
+				enabled: ['pub1.ext1', 'pub1.ext2'],
+			});
+			expect(readUntrustedSupport()).to.eql(undefined);
 		}); // }}}
 
 		it('leftovers', async () => { // {{{

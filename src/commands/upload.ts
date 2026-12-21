@@ -2,8 +2,11 @@ import vscode, { window } from 'vscode';
 
 import { RepositoryFactory } from '../repository-factory.js';
 import { Hook } from '../settings.js';
+import { recordSync } from '../sync-history.js';
 import { EXTENSION_NAME } from '../utils/constants.js';
 import { Logger } from '../utils/logger.js';
+import { refreshLastSync } from './open-settings-page.js';
+import { runSync } from './run-sync.js';
 
 export async function upload(): Promise<void> {
 	if(await RepositoryFactory.isDummy()) {
@@ -33,12 +36,18 @@ export async function upload(): Promise<void> {
 		Logger.show();
 	}
 
+	const resources = config.get<string[]>('resources') ?? [];
+	const startedAt = Date.now();
+	let repositoryType = 'unknown';
+
 	try {
 		const repository = await RepositoryFactory.get();
 
+		repositoryType = repository.type;
+
 		await repository.runHook(Hook.PreUpload);
 
-		if(await repository.upload()) {
+		if(await runSync('upload', repository, resources)) {
 			await repository.runHook(Hook.PostUpload);
 
 			if(showFinishAlert) {
@@ -47,6 +56,16 @@ export async function upload(): Promise<void> {
 		}
 	}
 	catch(error: unknown) {
+		await recordSync({
+			action: 'upload',
+			durationMs: Date.now() - startedAt,
+			message: error instanceof Error ? error.message : String(error),
+			repository: repositoryType,
+			resources,
+			status: 'error',
+		});
+		await refreshLastSync();
+
 		Logger.error(error);
 	}
 }

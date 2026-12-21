@@ -70,6 +70,29 @@ export class WebDAVRepository extends FileRepository {
 		return super.download();
 	} // }}}
 
+	public override async forceDownload(): Promise<boolean> { // {{{
+		this._initialized = true;
+
+		return super.download();
+	} // }}}
+
+	public override async forceUpload(): Promise<boolean> { // {{{
+		this._initialized = true;
+
+		await this.serializeProfile();
+
+		try {
+			this.configureTLS();
+
+			await this.push();
+		}
+		finally {
+			this.restoreTLS();
+		}
+
+		return true;
+	} // }}}
+
 	public override async initialize(): Promise<void> { // {{{
 		await TemporaryRepository.initialize(this._settings, this.type, this._url, JSON.stringify(this._options));
 
@@ -157,14 +180,18 @@ export class WebDAVRepository extends FileRepository {
 		return true;
 	} // }}}
 
+
 	public override async terminate(): Promise<void> { // {{{
 		await TemporaryRepository.terminate(this._settings);
 	} // }}}
 
+
 	public override async upload(): Promise<boolean> { // {{{
 		this.checkInitialized();
 
-		await super.upload();
+		if(!await super.upload()) {
+			return false;
+		}
 
 		try {
 			this.configureTLS();
@@ -177,6 +204,7 @@ export class WebDAVRepository extends FileRepository {
 
 		return true;
 	} // }}}
+
 
 	protected configureTLS(): void { // {{{
 		if(this._ignoreTLSErrors) {

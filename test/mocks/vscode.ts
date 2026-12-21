@@ -214,6 +214,7 @@ const $vscode = {
 		withProgress: async (): Promise<void> => {},
 	},
 	workspace: {
+		isTrusted: true,
 		getConfiguration: (group: string): unknown => ({
 			get: (name: string): unknown => $settings[`${group}.${name}`],
 			inspect: (name: string): unknown => ({
@@ -277,6 +278,7 @@ function reset(): void { // {{{
 	$settings = {};
 
 	$vscode.extensions.all = [];
+	$vscode.workspace.isTrusted = true;
 } // }}}
 
 function setExtensions({ disabled, enabled }: { disabled: string[]; enabled: string[] }): void { // {{{

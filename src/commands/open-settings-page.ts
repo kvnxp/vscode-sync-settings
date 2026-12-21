@@ -6,12 +6,15 @@ import { RepositoryFactory } from '../repository-factory.js';
 import { RepositoryType } from '../repository-type.js';
 import { type Crons, setupCrons } from '../crons.js';
 import { type RepositorySettings, Settings } from '../settings.js';
+import { getLastSync, type SyncHistoryEntry } from '../sync-history.js';
 import { EXTENSION_NAME } from '../utils/constants.js';
+import { getGitBranches } from '../utils/get-git-branches.js';
 import { Logger } from '../utils/logger.js';
 import { unsafeCast } from '../utils/unsafe-cast.js';
 
 export type SettingsPageData = {
 	crons?: Crons;
+	lastSync?: SyncHistoryEntry;
 	repository: Partial<RepositorySettings> & {
 		type: RepositoryType;
 	};
@@ -23,21 +26,45 @@ const $defaultResources: Resource[] = [Resource.Extensions, Resource.Keybindings
 export const SETTINGS_PAGE_VIEW_ID = 'syncSettings.settingsPage';
 
 let $panel: vscode.WebviewPanel | undefined;
+let $viewWebview: vscode.Webview | undefined;
 
 export type SettingsPageMessage = {
-	action?: 'download' | 'review' | 'upload';
+	action?: 'download' | 'review' | 'showSyncHistory' | 'upload';
+	branches?: string[];
 	command?: string;
 	data?: SettingsPageData;
+	defaultBranch?: string;
+	error?: string;
+	path?: string;
+	url?: string;
 };
+
+export function registerSettingsPageWebview(webview: vscode.Webview | undefined): void { // {{{
+	$viewWebview = webview;
+} // }}}
+
+export async function refreshLastSync(): Promise<void> { // {{{
+	try {
+		const data = getLastSync();
+
+		await $panel?.webview.postMessage({ command: 'lastSync', data });
+		await $viewWebview?.postMessage({ command: 'lastSync', data });
+	}
+	catch(error: unknown) {
+		Logger.error(error);
+	}
+} // }}}
 
 export function getSettingsPageData(): SettingsPageData { // {{{
 	const settings = Settings.get();
 	const config = vscode.workspace.getConfiguration('syncSettings');
 	const resources = config.get<string[]>('resources') ?? $defaultResources;
 	const crons = config.get<Crons>('crons') ?? {};
+	const lastSync = getLastSync();
 
 	return {
 		crons,
+		...(lastSync ? { lastSync } : {}),
 		repository: settings.repository,
 		resources,
 	};
@@ -102,8 +129,21 @@ export async function handleSettingsPageMessage(webview: vscode.Webview | undefi
 	if(message.command === 'ready') {
 		await webview?.postMessage({ command: 'state', data: getSettingsPageData() });
 	}
+	else if(message.command === 'listBranches') {
+		const { branches, defaultBranch, error } = await getGitBranches({
+			path: message.path,
+			url: message.url,
+		});
+
+		await webview?.postMessage({ command: 'branches', branches, defaultBranch, error });
+	}
 	else if(message.action) {
-		await vscode.commands.executeCommand(`syncSettings.${message.action}`);
+		try {
+			await vscode.commands.executeCommand(`syncSettings.${message.action}`);
+		}
+		finally {
+			await webview?.postMessage({ action: message.action, command: 'actionDone' });
+		}
 	}
 	else if(message.command === 'save' && message.data) {
 		try {
@@ -261,216 +301,670 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>${EXTENSION_NAME}</title>
 	<style>
+		* {
+			box-sizing: border-box;
+		}
+
 		body {
+			background: var(--vscode-editor-background);
 			color: var(--vscode-foreground);
 			font-family: var(--vscode-font-family);
 			font-size: var(--vscode-font-size);
-			padding: 10px 20px;
+			margin: 0;
+			padding: 0;
+		}
+
+		main {
+			margin: 0 auto;
+			max-width: 46rem;
+			padding: 20px 16px 0;
+		}
+
+		.sr-only {
+			border: 0;
+			clip-path: inset(50%);
+			height: 1px;
+			margin: -1px;
+			overflow: hidden;
+			padding: 0;
+			position: absolute;
+			white-space: nowrap;
+			width: 1px;
+		}
+
+		.page-header {
+			margin-bottom: 20px;
 		}
 
 		h1 {
-			font-size: 1.4em;
+			font-size: 1.5em;
+			font-weight: 600;
+			line-height: 1.2;
+			margin: 0 0 6px;
 		}
 
-		h2 {
-			font-size: 1.1em;
+		.subtitle {
+			color: var(--vscode-descriptionForeground);
+			line-height: 1.5;
+			margin: 0;
+			max-width: 36rem;
 		}
 
-		section {
-			margin-bottom: 24px;
+		.header-meta {
+			align-items: center;
+			display: flex;
+			flex-wrap: wrap;
+			gap: 8px;
+			margin: 12px 0 0;
+		}
+
+		.badge {
+			border: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border));
+			border-radius: 999px;
+			color: var(--vscode-descriptionForeground);
+			display: inline-flex;
+			font-size: 0.9em;
+			gap: 6px;
+			padding: 2px 10px;
+		}
+
+		.badge strong {
+			color: var(--vscode-foreground);
+			font-weight: 600;
+		}
+
+		.last-sync-row {
+			align-items: center;
+			display: flex;
+			flex-wrap: wrap;
+			gap: 12px 16px;
+			justify-content: space-between;
+		}
+
+		.last-sync-value {
+			color: var(--vscode-descriptionForeground);
+			line-height: 1.5;
+			margin: 0;
+		}
+
+		#history {
+			flex: none;
+		}
+
+		.branch-row {
+			display: flex;
+			gap: 8px;
+		}
+
+		.branch-row input {
+			flex: 1;
+			min-width: 0;
+		}
+
+		.branch-row button {
+			align-items: center;
+			display: inline-flex;
+			flex: none;
+			gap: 6px;
+		}
+
+		section.card {
+			border: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border));
+			border-radius: 8px;
+			margin-bottom: 16px;
+			padding: 18px 20px 20px;
+		}
+
+		section.card h2 {
+			align-items: center;
+			display: flex;
+			font-size: 1.05em;
+			font-weight: 600;
+			gap: 8px;
+			margin: 0 0 4px;
+		}
+
+		.section-desc {
+			color: var(--vscode-descriptionForeground);
+			font-size: 0.95em;
+			line-height: 1.5;
+			margin: 0 0 16px;
+		}
+
+		.section-head {
+			align-items: flex-start;
+			display: flex;
+			flex-wrap: wrap;
+			gap: 8px 16px;
+			justify-content: space-between;
+			margin-bottom: 16px;
+		}
+
+		.section-head .section-desc {
+			margin-bottom: 0;
+		}
+
+		.selection-actions {
+			display: flex;
+			gap: 8px;
+		}
+
+		fieldset {
+			border: 0;
+			margin: 0;
+			min-width: 0;
+			padding: 0;
+		}
+
+		.fields {
+			display: grid;
+			gap: 0 16px;
+			grid-template-columns: 1fr;
 		}
 
 		.field {
 			display: flex;
 			flex-direction: column;
-			gap: 4px;
-			margin-bottom: 10px;
-			max-width: 480px;
+			gap: 6px;
+			margin-bottom: 14px;
+			min-width: 0;
 		}
 
-		.field.checkbox {
-			align-items: center;
-			flex-direction: row;
-			gap: 8px;
+		.field.wide {
+			grid-column: 1 / -1;
+		}
+
+		label {
+			font-weight: 600;
 		}
 
 		input[type="text"],
 		input[type="password"],
 		select {
 			background: var(--vscode-input-background);
-			border: 1px solid var(--vscode-input-border, transparent);
+			border: 1px solid var(--vscode-input-border, var(--vscode-editorWidget-border));
+			border-radius: 4px;
 			color: var(--vscode-input-foreground);
-			padding: 4px 6px;
+			font: inherit;
+			min-height: 2rem;
+			padding: 6px 8px;
+			width: 100%;
+		}
+
+		input::placeholder {
+			color: var(--vscode-input-placeholderForeground);
+		}
+
+		input:focus-visible,
+		select:focus-visible,
+		button:focus-visible {
+			outline: 1px solid var(--vscode-focusBorder);
+			outline-offset: 1px;
+		}
+
+		button.busy {
+			cursor: progress;
+			opacity: 0.75;
+			pointer-events: none;
+		}
+
+		button.busy svg {
+			display: none;
+		}
+
+		button.busy::before {
+			animation: sync-spin 0.9s linear infinite;
+			border: 2px solid currentColor;
+			border-radius: 50%;
+			border-top-color: transparent;
+			content: '';
+			flex: none;
+			height: 14px;
+			width: 14px;
+		}
+
+		@keyframes sync-spin {
+			to {
+				transform: rotate(360deg);
+			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			button.busy::before {
+				animation: none;
+			}
+		}
+
+		.hint {
+			color: var(--vscode-descriptionForeground);
+			font-size: 0.9em;
+			line-height: 1.45;
+		}
+
+		.hint:empty {
+			display: none;
+		}
+
+		.note {
+			border: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border));
+			border-radius: 6px;
+			color: var(--vscode-descriptionForeground);
+			display: flex;
+			gap: 10px;
+			line-height: 1.5;
+			padding: 10px 12px;
+		}
+
+		.note[hidden] {
+			display: none;
+		}
+
+		.note svg {
+			flex: none;
+			margin-top: 2px;
+		}
+
+		.resources-grid {
+			display: grid;
+			gap: 8px;
+			grid-template-columns: 1fr;
+		}
+
+		.resource-option {
+			align-items: flex-start;
+			border: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border));
+			border-radius: 6px;
+			cursor: pointer;
+			display: flex;
+			gap: 10px;
+			min-height: 44px;
+			padding: 10px 12px;
+			transition: background-color 0.15s ease, border-color 0.15s ease;
+		}
+
+		.resource-option:hover {
+			background: var(--vscode-list-hoverBackground);
+		}
+
+		.resource-option:has(input:checked) {
+			background: var(--vscode-editorWidget-background, transparent);
+			border-color: var(--vscode-focusBorder);
+		}
+
+		.resource-option input {
+			accent-color: var(--vscode-button-background);
+			cursor: pointer;
+			flex: none;
+			height: 16px;
+			margin: 2px 0 0;
+			width: 16px;
+		}
+
+		.resource-text {
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+			min-width: 0;
+		}
+
+		.resource-name {
+			font-weight: 600;
+		}
+
+		.resource-desc {
+			color: var(--vscode-descriptionForeground);
+			font-size: 0.9em;
+			line-height: 1.4;
 		}
 
 		button {
-			background: var(--vscode-button-background);
-			border: none;
-			color: var(--vscode-button-foreground);
+			align-items: center;
+			background: var(--vscode-button-secondaryBackground);
+			border: 1px solid var(--vscode-button-border, transparent);
+			border-radius: 4px;
+			color: var(--vscode-button-secondaryForeground);
 			cursor: pointer;
+			display: inline-flex;
+			font: inherit;
+			gap: 6px;
+			justify-content: center;
 			padding: 6px 14px;
+			transition: background-color 0.15s ease;
 		}
 
 		button:hover {
+			background: var(--vscode-button-secondaryHoverBackground);
+		}
+
+		button.primary {
+			background: var(--vscode-button-background);
+			color: var(--vscode-button-foreground);
+		}
+
+		button.primary:hover {
 			background: var(--vscode-button-hoverBackground);
+		}
+
+		button:disabled {
+			cursor: default;
+			opacity: 0.6;
+		}
+
+		button.small {
+			font-size: 0.9em;
+			padding: 3px 10px;
+		}
+
+		button svg {
+			flex: none;
 		}
 
 		.actions {
 			display: flex;
+			flex-wrap: wrap;
 			gap: 8px;
 		}
 
+		.actions button {
+			flex: 1 1 8rem;
+			padding-block: 8px;
+		}
+
+		.schedule-row {
+			display: grid;
+			gap: 6px;
+			grid-template-columns: 1fr;
+			padding: 12px 0;
+		}
+
+		.schedule-row + .schedule-row {
+			border-top: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border));
+		}
+
+		.schedule-row:first-child {
+			padding-top: 0;
+		}
+
+		.schedule-row:last-child {
+			padding-bottom: 0;
+		}
+
+		.schedule-controls {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+			min-width: 0;
+		}
+
+		.form-footer {
+			align-items: center;
+			background: var(--vscode-editor-background);
+			border-top: 1px solid var(--vscode-panel-border, var(--vscode-editorWidget-border));
+			bottom: 0;
+			display: flex;
+			flex-wrap: wrap;
+			gap: 12px;
+			margin: 4px -16px 0;
+			padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+			position: sticky;
+			z-index: 10;
+		}
+
+		#save {
+			min-width: 7.5rem;
+		}
+
+		#status {
+			font-size: 0.95em;
+		}
+
+		#status.dirty {
+			color: var(--vscode-descriptionForeground);
+		}
+
 		#status.ok {
-			color: var(--vscode-charts-green, green);
+			color: var(--vscode-charts-green, var(--vscode-foreground));
 		}
 
 		#status.error {
 			color: var(--vscode-errorForeground, red);
 		}
 
-		.hint {
-			color: var(--vscode-descriptionForeground);
-			font-size: 0.9em;
+		@media (min-width: 34rem) {
+			.fields {
+				grid-template-columns: 1fr 1fr;
+			}
+
+			.resources-grid {
+				grid-template-columns: 1fr 1fr;
+			}
+
+			.schedule-row {
+				align-items: center;
+				grid-template-columns: 9rem 1fr;
+			}
+		}
+
+		@media (min-width: 56rem) {
+			.resources-grid {
+				grid-template-columns: 1fr 1fr 1fr;
+			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			* {
+				transition: none !important;
+			}
 		}
 	</style>
 </head>
 <body>
 	<main>
-		<h1>${EXTENSION_NAME}</h1>
+	<form id="settings-form" aria-labelledby="page-title">
+		<header class="page-header">
+			<h1 id="page-title">${EXTENSION_NAME}</h1>
+			<p class="subtitle">Synchronize your editor settings, extensions, keybindings, snippets and tasks across machines.</p>
+			<p class="header-meta"><span class="badge">Repository <strong id="method-summary">—</strong></span></p>
+		</header>
 
-		<section>
-			<h2>Repository</h2>
+		<section class="card" aria-labelledby="last-sync-heading">
+			<div class="last-sync-row">
+				<div>
+					<h2 id="last-sync-heading">Last synchronization</h2>
+					<p class="last-sync-value" id="last-sync">No synchronizations yet</p>
+				</div>
+				<button type="button" id="history">
+					<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5V8l2.5 1.5"/></svg>
+					View history
+				</button>
+			</div>
+		</section>
 
-			<label class="field">
-				<span>Method</span>
-				<select id="type">
+		<section class="card" aria-labelledby="repository-heading">
+			<h2 id="repository-heading">Repository</h2>
+			<p class="section-desc">Choose where your synchronized settings are stored.</p>
+
+			<div class="field">
+				<label for="type">Method</label>
+				<select id="type" name="type" aria-describedby="type-hint">
 					<option value="dummy">None (dummy)</option>
 					<option value="file">Local directory</option>
 					<option value="git">Git repository</option>
 					<option value="rsync">Remote directory (rsync)</option>
 					<option value="webdav">WebDAV</option>
 				</select>
-				<small class="hint">How and where your settings are synchronized</small>
-			</label>
+				<small class="hint" id="type-hint">How and where your settings are synchronized</small>
+			</div>
 
-			<label class="field" data-types="file git">
-				<span>Path</span>
-				<input id="path" type="text" placeholder="~/Development/settings">
-				<small class="hint" data-hint="path"></small>
-			</label>
+			<div class="fields">
+				<div class="field wide" data-types="file git">
+					<label for="path">Path</label>
+					<input id="path" name="path" type="text" placeholder="~/Development/settings" aria-describedby="path-hint" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+					<small class="hint" id="path-hint" data-hint="path"></small>
+				</div>
 
-			<label class="field" data-types="git rsync webdav">
-				<span>URL</span>
-				<input id="url" type="text" placeholder="git@github.com:username/settings.git">
-				<small class="hint" data-hint="url"></small>
-			</label>
+				<div class="field wide" data-types="git rsync webdav">
+					<label for="url">URL</label>
+					<input id="url" name="url" type="text" placeholder="git@github.com:username/settings.git" aria-describedby="url-hint" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+					<small class="hint" id="url-hint" data-hint="url"></small>
+				</div>
 
-			<label class="field" data-types="git">
-				<span>Branch</span>
-				<input id="branch" type="text" placeholder="master">
-				<small class="hint" data-hint="branch"></small>
-			</label>
+				<div class="field" data-types="git">
+					<label for="branch">Branch</label>
+					<div class="branch-row">
+						<input id="branch" name="branch" type="text" list="branch-list" placeholder="master" aria-describedby="branch-hint" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+						<datalist id="branch-list"></datalist>
+						<button type="button" id="branch-refresh" aria-label="Refresh branch list">
+							<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.8 1.6v3.1h-3.1"/></svg>
+							Refresh
+						</button>
+					</div>
+					<small class="hint" id="branch-hint" data-hint="branch"></small>
+				</div>
 
-			<label class="field" data-types="rsync">
-				<span>Shell</span>
-				<input id="shell" type="text" placeholder="ssh">
-				<small class="hint" data-hint="shell"></small>
-			</label>
+				<div class="field" data-types="rsync">
+					<label for="shell">Shell</label>
+					<input id="shell" name="shell" type="text" placeholder="ssh" aria-describedby="shell-hint" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+					<small class="hint" id="shell-hint" data-hint="shell"></small>
+				</div>
 
-			<label class="field" data-types="webdav">
-				<span>Username</span>
-				<input id="username" type="text">
-				<small class="hint" data-hint="username"></small>
-			</label>
+				<div class="field" data-types="webdav">
+					<label for="username">Username</label>
+					<input id="username" name="username" type="text" aria-describedby="username-hint" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false">
+					<small class="hint" id="username-hint" data-hint="username"></small>
+				</div>
 
-			<label class="field" data-types="webdav">
-				<span>Password</span>
-				<input id="password" type="password">
-				<small class="hint" data-hint="password"></small>
-			</label>
-		</section>
+				<div class="field" data-types="webdav">
+					<label for="password">Password</label>
+					<input id="password" name="password" type="password" aria-describedby="password-hint" autocomplete="current-password">
+					<small class="hint" id="password-hint" data-hint="password"></small>
+				</div>
+			</div>
 
-		<section>
-			<h2>Synchronized resources</h2>
-			<small class="hint">What is synchronized between your machines</small>
-
-			<div id="resources"></div>
-		</section>
-
-		<section>
-			<h2>Quick actions</h2>
-			<small class="hint">Run a synchronization now</small>
-
-			<div class="actions">
-				<button id="upload">Upload</button>
-				<button id="download">Download</button>
-				<button id="review">Review</button>
+			<div class="note" id="dummy-note" hidden>
+				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5"/><path d="M3.5 3.5l9 9"/></svg>
+				<span>No synchronization is configured. Choose a method above to start syncing your settings.</span>
 			</div>
 		</section>
 
-		<section>
-			<h2>Schedule</h2>
-			<small class="hint">Automatically run upload, download or review at fixed times — requires the Cron Tasks extension</small>
+		<section class="card" aria-labelledby="resources-heading">
+			<div class="section-head">
+				<div>
+					<h2 id="resources-heading">Synchronized resources</h2>
+					<p class="section-desc">Select what is synchronized between your machines.</p>
+				</div>
+				<div class="selection-actions">
+					<button type="button" class="small" id="resources-all">Select all</button>
+					<button type="button" class="small" id="resources-none">Select none</button>
+				</div>
+			</div>
 
-			<label class="field">
-				<span>Upload</span>
-				<select id="upload-schedule">
-					<option value="off">Off</option>
-					<option value="hourly">Every hour</option>
-					<option value="sixhours">Every 6 hours</option>
-					<option value="daily">Daily (08:00)</option>
-					<option value="weekly">Weekly (Monday 08:00)</option>
-					<option value="custom">Custom (cron)</option>
-				</select>
-				<input id="upload-cron" type="text" placeholder="0 */6 * * *">
-			</label>
-
-			<label class="field">
-				<span>Download</span>
-				<select id="download-schedule">
-					<option value="off">Off</option>
-					<option value="hourly">Every hour</option>
-					<option value="sixhours">Every 6 hours</option>
-					<option value="daily">Daily (08:00)</option>
-					<option value="weekly">Weekly (Monday 08:00)</option>
-					<option value="custom">Custom (cron)</option>
-				</select>
-				<input id="download-cron" type="text" placeholder="0 8 * * *">
-			</label>
-
-			<label class="field">
-				<span>Review</span>
-				<select id="review-schedule">
-					<option value="off">Off</option>
-					<option value="hourly">Every hour</option>
-					<option value="sixhours">Every 6 hours</option>
-					<option value="daily">Daily (08:00)</option>
-					<option value="weekly">Weekly (Monday 08:00)</option>
-					<option value="custom">Custom (cron)</option>
-				</select>
-				<input id="review-cron" type="text" placeholder="0 8 * * 1">
-			</label>
+			<fieldset>
+				<legend class="sr-only">Synchronized resources</legend>
+				<div id="resources" class="resources-grid"></div>
+			</fieldset>
 		</section>
 
-		<footer>
-			<button id="save">Save</button>
-			<span id="status"></span>
+		<section class="card" aria-labelledby="schedule-heading">
+			<h2 id="schedule-heading">Schedule</h2>
+			<p class="section-desc">Automatically run upload, download or review at fixed times. Custom schedules use a cron expression with 5 or 6 fields and require the Cron Tasks extension.</p>
+
+			<fieldset>
+				<legend class="sr-only">Schedule</legend>
+
+				<div class="schedule-row">
+					<label for="upload-schedule">Upload</label>
+					<div class="schedule-controls">
+						<select id="upload-schedule" name="upload-schedule">
+							<option value="off">Off</option>
+							<option value="tenminutes">Every 10 minutes</option>
+							<option value="thirtyminutes">Every 30 minutes</option>
+							<option value="hourly">Every hour</option>
+							<option value="sixhours">Every 6 hours</option>
+							<option value="daily">Daily (08:00)</option>
+							<option value="weekly">Weekly (Monday 08:00)</option>
+							<option value="custom">Custom (cron)</option>
+						</select>
+						<input id="upload-cron" name="upload-cron" type="text" placeholder="0 */6 * * *" aria-label="Custom cron expression for upload" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+					</div>
+				</div>
+
+				<div class="schedule-row">
+					<label for="download-schedule">Download</label>
+					<div class="schedule-controls">
+						<select id="download-schedule" name="download-schedule">
+							<option value="off">Off</option>
+							<option value="tenminutes">Every 10 minutes</option>
+							<option value="thirtyminutes">Every 30 minutes</option>
+							<option value="hourly">Every hour</option>
+							<option value="sixhours">Every 6 hours</option>
+							<option value="daily">Daily (08:00)</option>
+							<option value="weekly">Weekly (Monday 08:00)</option>
+							<option value="custom">Custom (cron)</option>
+						</select>
+						<input id="download-cron" name="download-cron" type="text" placeholder="0 8 * * *" aria-label="Custom cron expression for download" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+					</div>
+				</div>
+
+				<div class="schedule-row">
+					<label for="review-schedule">Review</label>
+					<div class="schedule-controls">
+						<select id="review-schedule" name="review-schedule">
+							<option value="off">Off</option>
+							<option value="tenminutes">Every 10 minutes</option>
+							<option value="thirtyminutes">Every 30 minutes</option>
+							<option value="hourly">Every hour</option>
+							<option value="sixhours">Every 6 hours</option>
+							<option value="daily">Daily (08:00)</option>
+							<option value="weekly">Weekly (Monday 08:00)</option>
+							<option value="custom">Custom (cron)</option>
+						</select>
+						<input id="review-cron" name="review-cron" type="text" placeholder="0 8 * * 1" aria-label="Custom cron expression for review" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+					</div>
+				</div>
+			</fieldset>
+		</section>
+
+		<section class="card" aria-labelledby="actions-heading">
+			<h2 id="actions-heading">Quick actions</h2>
+			<p class="section-desc">Run a synchronization now using your saved settings. Save your changes first if you just edited the configuration above.</p>
+
+			<div class="actions">
+				<button type="button" id="upload">
+					<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 12.5v-9M4.8 6.8 8 3.6l3.2 3.2M2.5 13.5h11"/></svg>
+					Upload
+				</button>
+				<button type="button" id="download">
+					<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3.5v9M4.8 9.2 8 12.4l3.2-3.2M2.5 13.5h11"/></svg>
+					Download
+				</button>
+				<button type="button" id="review">
+					<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2.5"/></svg>
+					Review
+				</button>
+			</div>
+		</section>
+
+		<footer class="form-footer">
+			<button type="submit" id="save" class="primary">Save changes</button>
+			<span id="status" role="status" aria-live="polite" aria-atomic="true"></span>
 		</footer>
+	</form>
 	</main>
 
 	<script nonce="${nonce}">
 		const api = acquireVsCodeApi();
 
 		const RESOURCES = [
-			['settings', 'User settings (settings.json)'],
-			['keybindings', 'Keybindings'],
-			['extensions', 'Extensions'],
-			['snippets', 'Snippets'],
-			['tasks', 'Tasks'],
-			['mcp', 'MCP servers'],
-			['profiles', 'Editor profiles'],
-			['profile-associations', 'Profile associations'],
-			['uiState', 'UI state'],
+			['settings', 'User settings (settings.json)', 'settings.json'],
+			['keybindings', 'Keybindings', 'keybindings.json'],
+			['extensions', 'Extensions', 'Installed extensions list'],
+			['snippets', 'Snippets', 'User snippets'],
+			['tasks', 'Tasks', 'tasks.json'],
+			['mcp', 'MCP servers', 'mcp.json configuration'],
+			['profiles', 'Editor profiles', 'Profile settings and extensions'],
+			['profile-associations', 'Profile associations', 'Workspace profile associations'],
+			['uiState', 'UI state', 'Window and panel state'],
 		];
 
 		const DEFAULT_RESOURCES = ['extensions', 'keybindings', 'profiles', 'settings', 'snippets', 'uiState'];
@@ -506,23 +1000,45 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 			hourly: '0 * * * *',
 			off: '',
 			sixhours: '0 */6 * * *',
+			tenminutes: '*/10 * * * *',
+			thirtyminutes: '*/30 * * * *',
 			weekly: '0 8 * * 1',
 		};
 
 		const $type = document.getElementById('type');
 		const $resources = document.getElementById('resources');
 		const $status = document.getElementById('status');
+		const $save = document.getElementById('save');
+		const $methodSummary = document.getElementById('method-summary');
+		const $dummyNote = document.getElementById('dummy-note');
+		const $lastSync = document.getElementById('last-sync');
+		const $branch = document.getElementById('branch');
+		const $branchList = document.getElementById('branch-list');
+		const $branchHint = document.getElementById('branch-hint');
+		const $branchRefresh = document.getElementById('branch-refresh');
 
-		for(const [value, label] of RESOURCES) {
+		for(const [value, label, description] of RESOURCES) {
 			const element = document.createElement('label');
-			element.className = 'field checkbox';
+			element.className = 'resource-option';
 
 			const input = document.createElement('input');
 			input.type = 'checkbox';
 			input.value = value;
 			input.checked = DEFAULT_RESOURCES.includes(value);
 
-			element.append(input, document.createTextNode(label));
+			const text = document.createElement('span');
+			text.className = 'resource-text';
+
+			const name = document.createElement('span');
+			name.className = 'resource-name';
+			name.textContent = label;
+
+			const desc = document.createElement('span');
+			desc.className = 'resource-desc';
+			desc.textContent = description;
+
+			text.append(name, desc);
+			element.append(input, text);
 
 			$resources.append(element);
 		}
@@ -539,9 +1055,145 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 
 				hint.textContent = hints?.[type] ?? '';
 			}
+
+			if($methodSummary) {
+				$methodSummary.textContent = $type.options[$type.selectedIndex]?.text ?? type;
+			}
+
+			if($dummyNote) {
+				$dummyNote.hidden = type !== 'dummy';
+			}
+
+			document.getElementById('path').required = type === 'file';
+			document.getElementById('url').required = type === 'rsync' || type === 'webdav';
+
+			renderBranchHint();
+
+			if(type === 'git') {
+				requestBranches();
+			}
+		}
+
+		function markDirty() {
+			if($status.textContent === 'Saving…') {
+				return;
+			}
+
+			$status.textContent = 'Unsaved changes';
+			$status.className = 'dirty';
 		}
 
 		$type.addEventListener('change', updateFields);
+
+		const $form = document.getElementById('settings-form');
+		$form.addEventListener('input', markDirty);
+		$form.addEventListener('change', markDirty);
+
+		document.getElementById('resources-all').addEventListener('click', () => {
+			for(const element of $resources.querySelectorAll('input')) {
+				element.checked = true;
+			}
+
+			markDirty();
+		});
+
+		document.getElementById('resources-none').addEventListener('click', () => {
+			for(const element of $resources.querySelectorAll('input')) {
+				element.checked = false;
+			}
+
+			markDirty();
+		});
+
+		const REPOSITORY_LABELS = {
+			dummy: 'None (dummy)',
+			file: 'Local directory',
+			git: 'Git repository',
+			rsync: 'Remote directory (rsync)',
+			webdav: 'WebDAV',
+		};
+
+		function renderLastSync(lastSync) {
+			if(!$lastSync) {
+				return;
+			}
+
+			if(!lastSync) {
+				$lastSync.textContent = 'No synchronizations yet — run an upload or download and it will appear here.';
+
+				return;
+			}
+
+			const action = lastSync.action === 'upload' ? 'Upload' : 'Download';
+			const result = lastSync.status === 'success' ? 'succeeded' : 'failed';
+			const when = new Date(lastSync.date).toLocaleString();
+			const repository = REPOSITORY_LABELS[lastSync.repository] ?? lastSync.repository;
+
+			$lastSync.textContent = action + ' ' + result + ' · ' + when + ' · ' + repository;
+		}
+
+		document.getElementById('history').addEventListener('click', () => api.postMessage({ action: 'showSyncHistory' }));
+
+		let branchInfo = { branches: [], defaultBranch: '', error: '', loaded: false };
+		let branchTimer;
+
+		function renderBranchHint() {
+			if(!$branchHint) {
+				return;
+			}
+
+			const value = $branch.value.trim();
+
+			if(branchInfo.error) {
+				$branchHint.textContent = 'Could not load branches (' + branchInfo.error + '). Type any branch name to create a new one.';
+
+				return;
+			}
+
+			if(!branchInfo.loaded) {
+				$branchHint.textContent = 'Git branch to sync on (default: master)';
+
+				return;
+			}
+
+			if(value === '') {
+				$branchHint.textContent = branchInfo.defaultBranch && branchInfo.defaultBranch !== 'master'
+					? 'Empty uses master, but the remote default branch is ' + branchInfo.defaultBranch + '.'
+					: 'Git branch to sync on (default: master)';
+
+				return;
+			}
+
+			$branchHint.textContent = branchInfo.branches.includes(value)
+				? 'Git branch to sync on (default: master)'
+				: 'Branch "' + value + '" does not exist yet and will be created on the first upload.';
+		}
+
+		function requestBranches() {
+			if($type.value !== 'git') {
+				return;
+			}
+
+			branchInfo.loaded = false;
+			setBusy($branchRefresh, true);
+			renderBranchHint();
+
+			api.postMessage({
+				command: 'listBranches',
+				path: document.getElementById('path').value.trim(),
+				url: document.getElementById('url').value.trim(),
+			});
+		}
+
+		function scheduleBranches() {
+			clearTimeout(branchTimer);
+			branchTimer = setTimeout(requestBranches, 600);
+		}
+
+		$branch.addEventListener('input', renderBranchHint);
+		document.getElementById('branch-refresh').addEventListener('click', requestBranches);
+		document.getElementById('path').addEventListener('input', scheduleBranches);
+		document.getElementById('url').addEventListener('input', scheduleBranches);
 
 		function looksLikeGitUrl(value) {
 			if(typeof value !== 'string') {
@@ -609,6 +1261,11 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 			return SCHEDULES[$select.value];
 		}
 
+		function setBusy(button, busy) {
+			button.classList.toggle('busy', busy);
+			button.disabled = busy;
+		}
+
 		for(const action of ACTIONS) {
 			document.getElementById(action + '-schedule').addEventListener('change', () => {
 				const $select = document.getElementById(action + '-schedule');
@@ -621,10 +1278,15 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 				}
 			});
 
-			document.getElementById(action).addEventListener('click', () => api.postMessage({ command: 'run', action }));
+			document.getElementById(action).addEventListener('click', () => {
+				setBusy(document.getElementById(action), true);
+				api.postMessage({ command: 'run', action });
+			});
 		}
 
-		document.getElementById('save').addEventListener('click', () => {
+		document.getElementById('settings-form').addEventListener('submit', (event) => {
+			event.preventDefault();
+
 			const val = (id) => {
 				const value = document.getElementById(id).value.trim();
 
@@ -664,6 +1326,10 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 				}
 			}
 
+			setBusy($save, true);
+			$status.textContent = 'Saving…';
+			$status.className = 'dirty';
+
 			api.postMessage({ command: 'save', data: { crons, repository, resources } });
 		});
 
@@ -671,7 +1337,7 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 			const message = event.data;
 
 			if(message.command === 'state') {
-				const { crons, repository, resources } = message.data;
+				const { crons, lastSync, repository, resources } = message.data;
 
 				$type.value = repository.type;
 				document.getElementById('path').value = repository.path ?? '';
@@ -692,15 +1358,47 @@ export function getSettingsPageHtml(webview: vscode.Webview): string { // {{{
 				applyGitDetection();
 
 				updateFields();
+				renderLastSync(lastSync);
 
 				$status.textContent = '';
 				$status.className = '';
+				setBusy($save, false);
+			}
+			else if(message.command === 'branches') {
+				setBusy($branchRefresh, false);
+				branchInfo = {
+					branches: Array.isArray(message.branches) ? message.branches : [],
+					defaultBranch: message.defaultBranch ?? '',
+					error: message.error ?? '',
+					loaded: !message.error,
+				};
+
+				$branchList.textContent = '';
+
+				for(const name of branchInfo.branches) {
+					const option = document.createElement('option');
+
+					option.value = name;
+					$branchList.append(option);
+				}
+
+				renderBranchHint();
+			}
+			else if(message.command === 'lastSync') {
+				renderLastSync(message.data);
+			}
+			else if(message.command === 'actionDone') {
+				for(const action of ACTIONS) {
+					setBusy(document.getElementById(action), false);
+				}
 			}
 			else if(message.command === 'saved') {
+				setBusy($save, false);
 				$status.textContent = 'Saved';
 				$status.className = 'ok';
 			}
 			else if(message.command === 'error') {
+				setBusy($save, false);
 				$status.textContent = message.message;
 				$status.className = 'error';
 			}
