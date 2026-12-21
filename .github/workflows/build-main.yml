@@ -18,6 +18,8 @@ permissions: {}
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,6 +48,27 @@ jobs:
       - name: Package extension
         run: |
           npm run package
+
+      - name: Compute VSIX checksum
+        if: github.event_name == 'push'
+        run: |
+          VSIX_NAME=$(ls *.vsix)
+          sha256sum "$VSIX_NAME" | cut -d ' ' -f 1 > "$VSIX_NAME.sha256"
+          echo "VSIX_NAME=$VSIX_NAME" >> "$GITHUB_ENV"
+
+      - name: Publish nightly release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES="Automatic build of main at ${{ github.sha }}"
+
+          if gh release view nightly >/dev/null 2>&1; then
+            gh release upload nightly "$VSIX_NAME" "$VSIX_NAME.sha256" --clobber
+            gh release edit nightly --title "Nightly (main)" --prerelease --notes "$NOTES"
+          else
+            gh release create nightly "$VSIX_NAME" "$VSIX_NAME.sha256" --title "Nightly (main)" --prerelease --notes "$NOTES"
+          fi
 
       - name: Upload VSIX artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
