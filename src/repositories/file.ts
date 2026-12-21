@@ -1363,8 +1363,8 @@ export class FileRepository extends Repository {
 		for(let file of additionalFiles) {
 			file = file.replaceAll('\\', '/');
 
-			if(file.endsWith('/zokugun.sync-settings/settings.yml')) {
-				throw new Error('The file `zokugun.sync-settings/settings.yml` mustn\'t be synchronized.');
+			if(file.endsWith(`/${this._settings.extensionId}/settings.yml`)) {
+				throw new Error(`The file \`${this._settings.extensionId}/settings.yml\` mustn't be synchronized.`);
 			}
 
 			const source = await this.expandPath(file);

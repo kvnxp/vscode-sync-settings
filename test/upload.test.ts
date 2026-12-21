@@ -301,13 +301,13 @@ describe('upload', () => {
 		it('settings.yml', async () => { // {{{
 			vscode.setSettings({
 				'syncSettings.additionalFiles': [
-					'~globalStorage/zokugun.sync-settings/settings.yml',
+					'~globalStorage/kvnxp.sync-manager/settings.yml',
 				],
 			});
 
 			const repository = await RepositoryFactory.get();
 
-			await expect(repository.upload()).to.be.rejectedWith('The file `zokugun.sync-settings/settings.yml` mustn\'t be synchronized.');
+			await expect(repository.upload()).to.be.rejectedWith('The file `kvnxp.sync-manager/settings.yml` mustn\'t be synchronized.');
 		}); // }}}
 	});
 

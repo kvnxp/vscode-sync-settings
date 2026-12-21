@@ -87,7 +87,7 @@ the current date
 </tr>
 </table>
 
-[How to configure the `hostname` property](https://github.com/zokugun/vscode-sync-settings/blob/master/docs/hostname.md)
+[How to configure the `hostname` property](https://github.com/kvnxp/vscode-sync-settings/blob/master/docs/hostname.md)
 
 Date Formatter
 --------------

@@ -322,7 +322,7 @@ export class WebDAVRepository extends FileRepository {
 	protected async validate(): Promise<void> { // {{{
 		const files: string[] = safeCast<string[]>(await this._fs!.readdir('/'));
 		if(files.length === 0) {
-			await this._fs!.writeFile('/.vsx', 'zokugun.sync-settings', 'utf8');
+			await this._fs!.writeFile('/.vsx', this._settings.extensionId, 'utf8');
 
 			Logger.info('The working directory is empty. Continue.');
 
@@ -331,7 +331,8 @@ export class WebDAVRepository extends FileRepository {
 		else if(files.includes('.vsx')) {
 			const data = safeCast<string>(await this._fs!.readFile('/.vsx', 'utf8'));
 
-			if(data === 'zokugun.sync-settings') {
+			// legacy marker from the previous publisher id stays valid
+			if(data === this._settings.extensionId || data === 'zokugun.sync-settings') {
 				Logger.info('The working directory is valid. Continue.');
 
 				return;

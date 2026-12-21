@@ -43,7 +43,7 @@ describe('webdav.check', () => {
 		expect(vscode.outputLines.pop()).to.eql('[info] The connection to WebDAV is successful.');
 	}); // }}}
 
-	it('valid', async () => { // {{{
+	it('valid legacy marker', async () => { // {{{
 		await reset({
 			'/globalStorage/extension/settings.yml': settingsFxt.yml.webdav,
 			'/webdav/.vsx': 'zokugun.sync-settings',

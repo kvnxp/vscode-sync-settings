@@ -2,13 +2,13 @@ Sync Settings
 =============
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Visual Studio Marketplace Version](https://img.shields.io/visual-studio-marketplace/v/zokugun.sync-settings?label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=zokugun.sync-settings)
-[![Open VSX Version](https://img.shields.io/open-vsx/v/zokugun/sync-settings?label=Open%20VSX)](https://open-vsx.org/extension/zokugun/sync-settings)
+[![Visual Studio Marketplace Version](https://img.shields.io/visual-studio-marketplace/v/kvnxp.sync-manager?label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=kvnxp.sync-manager)
+[![Open VSX Version](https://img.shields.io/open-vsx/v/kvnxp/sync-manager?label=Open%20VSX)](https://open-vsx.org/extension/kvnxp/sync-manager)
 [![Ko-fi](https://img.shields.io/badge/donate-ko--fi-green)](https://ko-fi.com/daiyam)
 [![Liberapay](https://img.shields.io/badge/donate-liberapay-green)](https://liberapay.com/daiyam/donate)
 [![Paypal](https://img.shields.io/badge/donate-paypal-green)](https://paypal.me/daiyam99)
 
-With [Sync Settings](https://github.com/zokugun/vscode-sync-settings), you can synchronize your settings/resources across multiple devices.<br />
+With [Sync Settings](https://github.com/kvnxp/vscode-sync-settings), you can synchronize your settings/resources across multiple devices.<br />
 You can also switch between profiles with their own settings/resources.
 It supports with Visual Studio Code, Eclipse Theia, and other Theia/VSCode derivatives.
 
@@ -36,7 +36,7 @@ The repository is configured with the following file:
 ```yaml
 # current machine's name, optional; it can be used to filter settings or in the commit message
 hostname: ""
-# more details at https://github.com/zokugun/vscode-sync-settings/blob/master/docs/hostname.md
+# more details at https://github.com/kvnxp/vscode-sync-settings/blob/master/docs/hostname.md
 
 # selected profile, required
 profile: main
@@ -129,10 +129,10 @@ repository:
    username: webdav-user
    # the password, optional
    password: pa$$w0rd!
-   # all options available at https://github.com/zokugun/vscode-sync-settings/blob/master/docs/webdav.md
+   # all options available at https://github.com/kvnxp/vscode-sync-settings/blob/master/docs/webdav.md
 ```
 
-[All WebDAV options available here](https://github.com/zokugun/vscode-sync-settings/blob/master/docs/webdav.md)
+[All WebDAV options available here](https://github.com/kvnxp/vscode-sync-settings/blob/master/docs/webdav.md)
 
 ### Which Resources?
 
@@ -239,7 +239,7 @@ When the `settings.json` is downloaded, depending on the OS, the setting `editor
 | MacOS   |        `300`        |
 | Windows |        `400`        |
 
-[More details here](https://github.com/zokugun/vscode-sync-settings/blob/master/docs/attributes.md)
+[More details here](https://github.com/kvnxp/vscode-sync-settings/blob/master/docs/attributes.md)
 
 Hooks
 -----
@@ -249,21 +249,21 @@ Hooks allow you to run commands in an integrated terminal ***before*** and ***af
 - `download`
 - `upload`
 
-[More details here](https://github.com/zokugun/vscode-sync-settings/blob/master/docs/hooks.md)
+[More details here](https://github.com/kvnxp/vscode-sync-settings/blob/master/docs/hooks.md)
 
 Crons
 -----
 
 `syncSettings.crons` allows you to schedule the commands `download`, `review` or `upload`.
 
-[More details here](https://github.com/zokugun/vscode-sync-settings/blob/master/docs/crons.md)
+[More details here](https://github.com/kvnxp/vscode-sync-settings/blob/master/docs/crons.md)
 
 Remote
 ------
 
 Remote mode is supported but the synchronization will be limited to only extensions.
 
-[More details here](https://github.com/zokugun/vscode-sync-settings/blob/master/docs/remote.md)
+[More details here](https://github.com/kvnxp/vscode-sync-settings/blob/master/docs/remote.md)
 
 Eclipse Theia
 -------------
@@ -297,4 +297,4 @@ Support this project by becoming a financial contributor.
 
 **Enjoy!**
 
-[commit-messages]: https://github.com/zokugun/vscode-sync-settings/blob/master/docs/commit-messages.md
+[commit-messages]: https://github.com/kvnxp/vscode-sync-settings/blob/master/docs/commit-messages.md
