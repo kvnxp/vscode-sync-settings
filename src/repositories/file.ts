@@ -859,7 +859,14 @@ export class FileRepository extends Repository {
 		await fse.emptyDir(editorDataPath);
 
 		for(const { location } of unsafeCast<Array<{ location: string }>>(config.profiles)) {
-			await fse.copy(path.join(dataPath, location), path.join(editorDataPath, location), {
+			const sourcePath = path.join(dataPath, location);
+
+			// builtin profiles (e.g. builtin/agents) are listed in profiles.yml but have no folder in the snapshot
+			if(!await exists(sourcePath)) {
+				continue;
+			}
+
+			await fse.copy(sourcePath, path.join(editorDataPath, location), {
 				preserveTimestamps: true,
 			});
 

@@ -100,6 +100,28 @@ describe('download', () => {
 		expect(vscode.executedCommands.pop()).to.eql(undefined);
 	}); // }}}
 
+	it('profiles with missing builtin location', async () => { // {{{
+		vol.fromJSON({
+			'/repository/profiles/main/.sync.yml': dotsyncFxt.yml.empty,
+			'/repository/profiles/main/data/extensions.yml': extensionsFxt.yml.empty,
+			'/repository/profiles/main/data/profiles.yml': yaml.stringify({
+				profiles: [
+					{ location: 'builtin/agents' },
+					{ location: 'abc123' },
+				],
+			}),
+			'/repository/profiles/main/data/profiles/abc123/settings.json': '{}',
+			'/user/globalStorage/storage.json': '{}',
+		});
+
+		const repository = await RepositoryFactory.get();
+
+		await repository.download();
+
+		expect(vol.readFileSync('/user/profiles/abc123/settings.json', 'utf8')).to.eql('{}');
+		expect(vscode.outputLines).to.include('[info] restore done');
+	}); // }}}
+
 	describe('extensions', () => {
 		it('add', async () => { // {{{
 			vol.fromJSON({
